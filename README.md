@@ -12,6 +12,15 @@
 ## 它长什么样
 
 <img src="docs/images/ui-layout.svg" alt="浮层布局：640×480 深色卡片，四页每页 5 档，底部三颗按钮" width="640">
+<img width="1280" height="1920" alt="6b507e7b029715d12a57303aa69b4a1e" src="https://github.com/user-attachments/assets/8c510ca2-97ca-4a86-a533-00b8bfe2b50c" />
+nc滤镜拍的 直出
+
+<img width="2275" height="1280" alt="61a9cb8c1c61cd6947e15294cd64beab" src="https://github.com/user-attachments/assets/31df7c28-a3f9-484a-97df-ff548260c4ed" />
+拍照界面长这样
+
+
+<img width="3312" height="2144" alt="image" src="https://github.com/user-attachments/assets/9a5a3110-15c6-4491-ae80-bd57f2431b9c" />
+18个滤镜对比
 
 浮层是全屏 640×480、深色半透明卡片，四页：
 
