@@ -25,6 +25,16 @@
 
 交互：**长按 MENU 2000 ms** 打开/关闭（浮层开着时再长按就是关）；点行 = 立刻下发；`關閉` = 只关浮层不换 look。
 
+<img width="3312" height="2144" alt="17da1cb9439a7cefafad931c9971e36f" src="https://github.com/user-attachments/assets/1ee8333a-519a-45a3-b09c-d82d9d482ec5" />
+全家福长这样
+
+在相机里的状态是这样
+<img width="2275" height="1280" alt="61a9cb8c1c61cd6947e15294cd64beab" src="https://github.com/user-attachments/assets/185e9504-f52f-4611-8bdc-2495871726bf" />
+
+<img width="1280" height="1920" alt="33b89baa86d8bc5e36782581279b6771" src="https://github.com/user-attachments/assets/136cafb2-7216-40a7-8c9b-5990cb532847" />
+用NC滤镜拍的猫猫
+
+
 ## 现在的状态
 
 | 项目 | 状态 |
