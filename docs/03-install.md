@@ -1,10 +1,25 @@
 # 安装
 
-三条路：先手动装一次验证链路，再挂开机自启，最后留一个回退法。
+一条命令是默认路径；下面还留着逐条手动版，用来排错或只装 RAM 版。
 
 > 全程不改固件镜像。所有落盘的东西只占 `/setting/zvc/`（机身 NAND 的 20 MB 分区，`/dev/nflasha2`），**跟 SD 卡无关**——换卡、拔卡、格式化 SD 卡都不影响。
 
-## 0. 进 service mode
+## 0. 一键装
+
+```bash
+export A7C_TOOLKIT_HOST=/path/to/toolkit/host    # Windows: $env:A7C_TOOLKIT_HOST="C:\path\to\toolkit\host"
+python install.py                                # 传 8 个文件 → check → install → 挂自启
+```
+
+`install.py` 会从 `vendor/` 和 `dist/` 自己取文件，不依赖任何外部下载。它把下面第 1、2 节做的事合成一条，并且每一步都检查输出判据，对不上就中止。常用开关：
+
+| 开关 | 作用 |
+| --- | --- |
+| `--dry-run` | 只列文件与目标路径，不连相机 |
+| `--status` | 只读体检（内核版本、`im.elf` pid、已装文件、模块是否在内存） |
+| `--no-autostart` | 只做第 1 节，不碰 `zvc-boot.sh` |
+
+## 0.1 进 service mode
 
 相机 USB 插上，默认是 USB 大容量存储（`054C:0CA8`）。跑 `tools/a7c_lookctl.py` 或任何 PMCA 控制台时它会自动切到 service mode（`054C:0336`），此时相机 LCD 会显示「USB 模式」之类，实时取景被挂起。
 
@@ -16,10 +31,12 @@
 
 ```bash
 export A7C_TOOLKIT_HOST=/path/to/toolkit/host
-python tools/a7c_lookctl.py upload --guard /path/to/a7c-look-guard.elf
+python tools/a7c_lookctl.py upload --guard vendor/a7c-look-guard.elf
 python tools/a7c_lookctl.py check          # 只读自检，应该看到 CHECK ... code_bytes=416
 python tools/a7c_lookctl.py install
 ```
+
+（`upload` 会从 `dist/` 上 so 与三个 req，`--guard` 再上注入器；`vendor/` 的 `.ko` / `sel1.elf` 和开机脚本不在这条命令里，用 `install.py` 或相机 shell 的 `cp` 落地。）
 
 `install` 成功的关键输出：
 

@@ -41,9 +41,15 @@ python src/build_look_ui.py
 | `payload.bin` | 416 | `4f6d1149170cad8e15d7ade4d1658622af2e396c492861c02edd746661e26fa3` |
 | `a7c-look-guard.elf` | 17,468 | `32437212723e892abbeb5e04fca09b8dee4c0da10f1eeaa94143057fff30adf4` |
 
-guard 的哈希与 A6400 Extra-Menu 发布包里同名文件逐字节一致——因为源码是他们的，我们只是原样重编了一遍。**所以可以直接拿他们的，不用自己编。**
+guard 的哈希与 A6400 Extra-Menu 发布包里同名文件逐字节一致——因为源码是他们的，我们只是原样重编了一遍。
 
-`dist/` 里不带 guard 二进制（避免在仓库里重复分发上游二进制），`03-install.md` 写清楚从哪拿。
+`dist/` 只放我们自己构建的产物；guard 二进制与 `zvc_fl4.ko`、`zvc_all_sel1.elf` 放在 `vendor/`（来源与授权见 `vendor/README.md` 与根 `NOTICE`），由 `install.py` 直接上传，用户无需另行下载。
+
+自己重编 guard：
+
+```bash
+python src/build_look_ui.py guard     # 产物 build/a7c-look-guard.elf
+```
 
 ## 校验产物
 

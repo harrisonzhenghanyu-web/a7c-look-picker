@@ -12,14 +12,18 @@ https://github.com/PCIEARIA/A6400-Extra-Menu
           native_start.S / native_ui_trampoline.S / native_ui_payload.ld
 本專案對其做的改動：payload 入口符號改為 a7c_look_attach_v1、目標模組路徑
 改為 /tmp_bt/a7c-look-ui2.so、五個 runtime 位址換成 ILCE-7C FW 2.00 的值。
-a7c-look-guard.elf 與該專案發布包內同名檔案逐位元組相同。
+a7c-look-guard.elf 與該專案發布包內同名檔案逐位元組相同，
+為便於一鍵安裝隨本倉庫 vendor/ 目錄一併分發（未修改）。
 
 ── 上游二：ZV-E10-Custom-LUT（內核側與控制協定）──────────────────────
 Copyright (c) 2026 dino2048
 https://github.com/dino2048/ZV-E10-Custom-LUT
 授權：MIT
 取用部分：FD_* 控制協定語意、zvc_pack_adjust 位佈局、18 檔目錄與槽位命名、
-          α7C 內核模組 zvc_fl4_a7c.ko 之移植（本倉庫不含該模組）
+          α7C 內核模組 zvc_fl4_a7c.ko 之移植
+本倉庫 vendor/zvc_fl4.ko 即該移植件（以 zvc_fl4.ko 之名隨包分發），
+依 MIT 授權轉授，保留下列完整聲明；對應的曲線載入器 vendor/zvc_all_sel1.elf
+為同一協定下之 α7C 實作，一併依 MIT 提供。
 完整 MIT 聲明：
   Permission is hereby granted, free of charge, to any person obtaining a copy
   of this software and associated documentation files (the "Software"), to deal

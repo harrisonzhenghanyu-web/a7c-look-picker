@@ -2,7 +2,7 @@
 
 给 Sony **ILCE-7C（α7C，固件 2.00）** 加一个原生浮层：**长按 MENU 唤出，点一行即时换 look**，18 档，拔掉 USB 就能在实时取景里看到变化。开机自启，不碰机身固件文件。
 
-> 这是 `ZV-E10-Custom-LUT` 的 α7C 移植工程的 UI 侧收尾件。成像侧（`zvc_fl4_a7c.ko`，把 LUT 采样挂进 α7C 的取景链路）是前置条件，不在本仓库内。
+> 这是 `ZV-E10-Custom-LUT` 的 α7C 移植工程的 UI 侧收尾件。成像侧（`zvc_fl4.ko`，把 LUT 采样挂进 α7C 的取景链路）是前置条件，**已放在 [`vendor/`](vendor/)**，装的时候不需要再去别的项目找。
 > 本仓库解决的是最后一公里：**内核切片已生效，用户却没有入口去选**——Sony 原生菜单（v14→v21）全部证死，改不动，所以改成在 `im.elf` 进程里注入一块自己画的浮层。
 
 ![状态：实机跑通](https://img.shields.io/badge/%E5%AE%9E%E6%9C%BA-%E8%B7%91%E9%80%9A-brightgreen)
@@ -12,15 +12,6 @@
 ## 它长什么样
 
 <img src="docs/images/ui-layout.svg" alt="浮层布局：640×480 深色卡片，四页每页 5 档，底部三颗按钮" width="640">
-<img width="1280" height="1920" alt="6b507e7b029715d12a57303aa69b4a1e" src="https://github.com/user-attachments/assets/8c510ca2-97ca-4a86-a533-00b8bfe2b50c" />
-nc滤镜拍的 直出
-
-<img width="2275" height="1280" alt="61a9cb8c1c61cd6947e15294cd64beab" src="https://github.com/user-attachments/assets/31df7c28-a3f9-484a-97df-ff548260c4ed" />
-拍照界面长这样
-
-
-<img width="3312" height="2144" alt="image" src="https://github.com/user-attachments/assets/9a5a3110-15c6-4491-ae80-bd57f2431b9c" />
-18个滤镜对比
 
 浮层是全屏 640×480、深色半透明卡片，四页：
 
@@ -57,41 +48,49 @@ nc滤镜拍的 直出
 
 能接受这些，再往下看。
 
-## 快速开始
+## 安装（一条命令）
 
-三件事，按顺序做。详细步骤在 [`docs/03-install.md`](docs/03-install.md)。
+仓库里**已经带齐所有需要的二进制**（浮层、注入器、内核模块、目录加载器、开机脚本），不需要再去别的项目里捞文件。
 
-**1. 准备相机侧文件**（放到 `/setting/zvc/`，这是机身 NAND 的 20 MB 分区，跟 SD 卡无关）
+**0. 前置**（只做一次）
 
-```
-dist/a7c-look-ui2.so        # 我们的浮层 + 逻辑
-dist/req-install.req        # payload 416 B + 元数据
-dist/req-check.req          # 只读自检
-dist/req-remove.req         # 卸载
-a7c-look-guard.elf          # 注入器：与 A6400 Extra-Menu 发布包里的同名文件逐字节一致，直接用他们的
-```
+- Python 3.9+，以及 Sony PMCA 工具链（`zve10_senser.py` / `zve10_common.py`，见 [zv-e10-toolkit](https://github.com/diegobermudez/zv-e10-toolkit)），把它的目录告诉脚本：
+  ```bash
+  export A7C_TOOLKIT_HOST=/path/to/zv-e10-toolkit     # Windows: $env:A7C_TOOLKIT_HOST="C:\path\to\zv-e10-toolkit"
+  ```
+- Windows 还需要给相机装 **libusb** 驱动（Zadig，选 `libusb0`）。
+- 机身必须是 **ILCE-7C / FW 2.00 / `39119_05.2021111501`**。地址是硬编码的，别的固件别装。
 
-**2. 装上 loader**
+**1. 装**
 
-相机插 USB（service mode，`054C:0336`），用 [`tools/a7c_lookctl.py`](tools/a7c_lookctl.py)：
-
-```bash
-python tools/a7c_lookctl.py upload          # 传到 /setting/zvc/
-python tools/a7c_lookctl.py install         # 手动装一次，验证链路
-```
-
-**3. 开机自启**
-
-把 `boot/a7c-look-boot.sh` 作为 `/setting/zvc/zvc-boot.sh`（先备份原脚本）：
+相机插 USB，然后：
 
 ```bash
-# 相机 shell 里
-cp /setting/zvc/zvc-boot.sh /setting/zvc/zvc-boot.sh.bak
-cp /setting/zvc/zvc-boot.sh.new /setting/zvc/zvc-boot.sh   # 已上传的新版
-sync
+python install.py
 ```
 
-然后断电重启，**开机后轻触屏幕一次**，长按 MENU 2 秒。
+它按顺序做四件事，每步都会打印判据：
+
+| 步骤 | 做什么 | 通过判据 |
+| --- | --- | --- |
+| 1 | 把 8 个文件写进 `/setting/zvc` 并 `sync` | 每个文件都显示 `↑` |
+| 2 | `check`：只读自检，不写任何东西 | `code_bytes=416` + 三个硬编码地址全部命中 |
+| 3 | `install`：把 416 B payload 写进 `im.elf` 代码洞 | `INSTALLED ... code_readback=1 hook_readback=1` |
+| 4 | 备份原厂脚本 → 挂开机自启 | 生成 `zvc-boot.sh.bak` |
+
+任何一步判据不符，脚本会**当场停下并说明原因**，不会带着半装状态继续。
+
+分步用法：
+
+```bash
+python install.py --dry-run       # 只列文件、不连相机
+python install.py --status        # 只读体检（版本/pid/已装文件/模块是否在内存）
+python install.py --no-autostart  # 只装 RAM 版，重启即失效
+```
+
+**2. 激活**
+
+装完拔掉 USB → **轻触屏幕一次** → 长按 MENU 2 秒。
 
 ## 为什么必须轻触一次
 
@@ -120,27 +119,40 @@ USB 连着时相机处于 service mode，实时取景被挂起，LUT 采样根�
 ## 目录
 
 ```
+├─ install.py  一键安装（传文件 → 自检 → 装 loader → 挂自启）
 ├─ src/        浮层与逻辑源码、payload 源码、构建脚本
 ├─ boot/       zvc-boot.sh（含 loader 交换子壳）、原厂脚本备份
 ├─ tools/      相机侧控制 CLI、req 生成器、产物校验
 ├─ dist/       可直接部署的产物 + 哈希
+├─ vendor/     安装必需的预编译件：zvc_fl4.ko、zvc_all_sel1.elf、a7c-look-guard.elf
 └─ docs/       架构、构建、安装、内核协议、验收记录、踩坑、UI 规格
 ```
 
+**三层结构**（少一层都不出画）：
+
+| 层 | 文件 | 负责什么 |
+| --- | --- | --- |
+| ① 成像 | `vendor/zvc_fl4.ko` + `vendor/zvc_all_sel1.elf` | 真的把 LUT 挂进取景链路、写 18 档曲线 |
+| ② 浮层 | `dist/a7c-look-ui2.so` | 画卡片、把选中的槽号 `write(0x7E5D, journal)` |
+| ③ 注入 | `vendor/a7c-look-guard.elf` | 把 ② 塞进 `im.elf` 的 `dlopen` 桩 |
+
+只有 ② 的话，浮层就是个遥控器——界面会响应，画面纹丝不动。
+
 读源码建议顺序：`src/look_menu.c`（纯逻辑，无相机依赖）→ `src/look_ui.c`（Sony widget 浮层）→ `src/native_ui_load_payload_a7c.c`（一次性 loader）→ `boot/zvc-boot-a7c-look.sh`（开机时序）。
 
-## 发到 GitHub
+## 校验下载完整性
 
-仓库已经整理好，`git init` 之后推上去即可：
-
-```bash
-cd a7c-look-picker
-git init -b main
-git add .
-git commit -m "a7c-look-picker: native LOOK overlay for ILCE-7C FW 2.00"
-git remote add origin git@github.com:<you>/a7c-look-picker.git
-git push -u origin main
 ```
+cc8bc5de7c0db6a613d11c8b2556f6ad621f3a865814607bc5153db853649963  vendor/zvc_fl4.ko
+44cf951401996c313be43f75b3a5bf2eab92df3d52857ad8b0bcbfe3bb09ca74  vendor/zvc_all_sel1.elf
+32437212723e892abbeb5e04fca09b8dee4c0da10f1eeaa94143057fff30adf4  vendor/a7c-look-guard.elf
+fe9a1dda24ba56d54435b246a30fbbddee8aebd1cb88cbc339fb6d1811a639c7  dist/a7c-look-ui2.so
+4f6d1149170cad8e15d7ade4d1658622af2e396c492861c02edd746661e26fa3  dist/payload.bin
+```
+
+`python tools/verify_dist.py` 会自己核 `dist/`；`python install.py --dry-run` 会列出全部 8 个待装文件的大小。
+
+⚠️ GitHub 网页「Add files via upload」会**压平目录**——请用 `git clone`、或下载 ZIP 解压，不要在网页上逐个拖文件。仓库根目录应该同时有 `install.py`、`README.md` 和 `src/ dist/ vendor/ boot/ tools/ docs/` 这几个目录。
 
 
 ## 许可与致谢

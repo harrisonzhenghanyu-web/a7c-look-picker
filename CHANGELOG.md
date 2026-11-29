@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## v0.1.1 — 2026-11-30
+
+让「下载仓库 → 一条命令装完」成立：把此前刻意排除的安装件全部收进仓库。
+
+**新增**
+
+- `vendor/`：`zvc_fl4.ko`（α7C 成像侧内核模块，移植自 dino2048，MIT）、`zvc_all_sel1.elf`（18 档曲线加载器）、`a7c-look-guard.elf`（RAM loader 注入器，与 A6400 Extra-Menu 发布包逐字节相同）、`vendor/README.md`（来源、授权、哈希）。
+- `install.py`：一键安装。传 8 个文件 → `check` 只读自检（`code_bytes=416` + 三个硬编码地址）→ `install`（`hook_readback=1`）→ 备份原厂脚本并挂自启。任一判据不符即中止。支持 `--dry-run` / `--status` / `--no-autostart`。
+- `.gitignore`（此前线上仓库缺此文件）。
+
+**变更**
+
+- `NOTICE`：改写上游二、上游一的措辞——原本写「本倉庫不含該模組」，现明确 `vendor/zvc_fl4.ko` 即为该移植件、依 MIT 转授；guard 注明随 `vendor/` 分发且未修改。
+- `README`：安装段从「三件事」改为一条命令，补三层结构表与完整性校验；`发到 GitHub` 段替换为「校验下载完整性」。
+- `docs/02`、`docs/03`：产物位置由「去上游拿」改为本仓库 `vendor/`，并补一键安装入口。
+
 ## v0.1.0 — 2026-11-29
 
 首个可用版本，ILCE-7C / FW 2.00 实机验证。
