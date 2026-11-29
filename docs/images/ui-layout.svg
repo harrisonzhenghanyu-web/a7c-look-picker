@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480">
+  <title>α7C LOOK picker overlay — 640×480 layout</title>
+  <desc>Layout mock drawn from the exact rects in src/look_ui.c. Page 1 of 4, slot 3 highlighted.</desc>
+
+  <!-- stand-in for the live view underneath -->
+  <defs>
+    <linearGradient id="scene" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2b3440"/>
+      <stop offset="55%" stop-color="#1b222b"/>
+      <stop offset="100%" stop-color="#0e1218"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="480" fill="url(#scene)"/>
+  <circle cx="470" cy="180" r="120" fill="#3a4553" opacity="0.25"/>
+
+  <!-- 1. full-screen scrim -->
+  <rect x="0" y="0" width="640" height="480" fill="rgb(8,10,14)" opacity="0.58"/>
+
+  <!-- 2. card -->
+  <rect x="54" y="34" width="532" height="412" fill="rgb(84,92,106)" opacity="0.88"/>
+  <rect x="56" y="36" width="528" height="408" fill="rgb(18,22,29)" opacity="0.90"/>
+
+  <!-- 3. accent + divider -->
+  <rect x="56" y="36" width="528" height="4" fill="rgb(234,106,28)"/>
+  <rect x="76" y="86" width="488" height="1" fill="rgb(58,66,78)" opacity="0.78"/>
+
+  <!-- 4. header text -->
+  <text x="76" y="72" font-family="Helvetica, Arial, sans-serif" font-size="19" fill="#eef1f5">LOOK 1/4 | 中性負片 | 槽 3</text>
+
+  <!-- 5. rows 0..4 -->
+  <!-- row 0  01 冷調標準 -->
+  <rect x="76" y="98" width="488" height="46" fill="rgb(30,36,46)" opacity="0.89"/>
+  <rect x="76" y="98" width="5" height="46" fill="rgb(68,76,90)" opacity="0.78"/>
+  <text x="98" y="127" font-family="Helvetica, Arial, sans-serif" font-size="18" fill="#eef1f5">01  冷調標準</text>
+
+  <!-- row 1  02 通透人像 -->
+  <rect x="76" y="152" width="488" height="46" fill="rgb(30,36,46)" opacity="0.89"/>
+  <rect x="76" y="152" width="5" height="46" fill="rgb(68,76,90)" opacity="0.78"/>
+  <text x="98" y="181" font-family="Helvetica, Arial, sans-serif" font-size="18" fill="#eef1f5">02  通透人像</text>
+
+  <!-- row 2  03 中性負片 — active -->
+  <rect x="76" y="206" width="488" height="46" fill="rgb(58,44,24)" opacity="0.93"/>
+  <rect x="76" y="206" width="5" height="46" fill="rgb(234,140,42)"/>
+  <text x="98" y="235" font-family="Helvetica, Arial, sans-serif" font-size="18" fill="#fff4e6">03  中性負片</text>
+
+  <!-- row 3  04 膠片暖調 -->
+  <rect x="76" y="260" width="488" height="46" fill="rgb(30,36,46)" opacity="0.89"/>
+  <rect x="76" y="260" width="5" height="46" fill="rgb(68,76,90)" opacity="0.78"/>
+  <text x="98" y="289" font-family="Helvetica, Arial, sans-serif" font-size="18" fill="#eef1f5">04  膠片暖調</text>
+
+  <!-- row 4  05 電影清冷 -->
+  <rect x="76" y="314" width="488" height="46" fill="rgb(30,36,46)" opacity="0.89"/>
+  <rect x="76" y="314" width="5" height="46" fill="rgb(68,76,90)" opacity="0.78"/>
+  <text x="98" y="343" font-family="Helvetica, Arial, sans-serif" font-size="18" fill="#eef1f5">05  電影清冷</text>
+
+  <!-- 6. bottom pills -->
+  <rect x="76" y="386" width="150" height="42" fill="rgb(42,49,62)" opacity="0.91"/>
+  <text x="92" y="413" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#eef1f5">Look 開</text>
+
+  <rect x="238" y="386" width="150" height="42" fill="rgb(42,49,62)" opacity="0.91"/>
+  <text x="254" y="413" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#eef1f5">關閉</text>
+
+  <rect x="400" y="386" width="164" height="42" fill="rgb(42,49,62)" opacity="0.91"/>
+  <text x="414" y="413" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#eef1f5">下頁 2/4</text>
+</svg>

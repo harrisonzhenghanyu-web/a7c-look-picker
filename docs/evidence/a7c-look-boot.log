@@ -1,0 +1,45 @@
+look: removing film loader
+GUARD_ADDRS op=2 pid=162 code=0f07b708(1) state=0406a920(1) hook=06632a88 dlopen=04019bb1 dlsym=04019c49
+LOADER_STATUS enabled=1 count=0 inflight=0 error=0 module=00000000 attach=0 native=0
+REMOVED hook=06632a88 code_restored=1 state_restored=1
+FREEZE threads=190 attached=190 resumed=190 result=0 elapsed_ms=1015
+PHASE freeze_ms=899 preflight_ms=96 write_ms=3 verify_ms=0 resume_ms=17 total_ms=1015
+END result=0 op=2 errno=0
+look: installing picker loader
+GUARD_ADDRS op=1 pid=162 code=0f07b708(1) state=0406a920(1) hook=06632a88 dlopen=04019bb1 dlsym=04019c49
+CHECK op=1 pid=162 entry=0f07b709 hook=06632a88 state=0406a920 dlopen=04019bb1 dlsym=04019c49 code_bytes=416 owned_zero_padding=1 pc_clear=1
+INSTALLED selection=0 capacity=24 code_readback=1 hook_readback=1 state_readback=1
+FREEZE threads=190 attached=190 resumed=190 result=0 elapsed_ms=1167
+PHASE freeze_ms=1008 preflight_ms=134 write_ms=4 verify_ms=0 resume_ms=21 total_ms=1167
+END result=0 op=1 errno=0
+look: swap done uptime=38.60 82.75
+look: removing film loader
+GUARD_ADDRS op=2 pid=162 code=0f07b708(1) state=0406a920(1) hook=06632a88 dlopen=04019bb1 dlsym=04019c49
+LOADER_STATUS enabled=1 count=0 inflight=0 error=0 module=00000000 attach=0 native=0
+REMOVED hook=06632a88 code_restored=1 state_restored=1
+FREEZE threads=190 attached=190 resumed=190 result=0 elapsed_ms=1127
+PHASE freeze_ms=1009 preflight_ms=81 write_ms=3 verify_ms=0 resume_ms=34 total_ms=1127
+END result=0 op=2 errno=0
+look: installing picker loader
+GUARD_ADDRS op=1 pid=162 code=0f07b708(1) state=0406a920(1) hook=06632a88 dlopen=04019bb1 dlsym=04019c49
+CHECK op=1 pid=162 entry=0f07b709 hook=06632a88 state=0406a920 dlopen=04019bb1 dlsym=04019c49 code_bytes=416 owned_zero_padding=1 pc_clear=1
+INSTALLED selection=0 capacity=24 code_readback=1 hook_readback=1 state_readback=1
+FREEZE threads=190 attached=190 resumed=190 result=0 elapsed_ms=940
+PHASE freeze_ms=772 preflight_ms=137 write_ms=2 verify_ms=1 resume_ms=28 total_ms=940
+END result=0 op=1 errno=0
+look: swap done uptime=37.70 86.67
+look: removing film loader
+GUARD_ADDRS op=2 pid=162 code=0f07b708(1) state=0406a920(1) hook=06632a88 dlopen=04019bb1 dlsym=04019c49
+LOADER_STATUS enabled=1 count=0 inflight=0 error=0 module=00000000 attach=0 native=0
+REMOVED hook=06632a88 code_restored=1 state_restored=1
+FREEZE threads=190 attached=190 resumed=190 result=0 elapsed_ms=1061
+PHASE freeze_ms=945 preflight_ms=95 write_ms=3 verify_ms=0 resume_ms=18 total_ms=1061
+END result=0 op=2 errno=0
+look: installing picker loader
+GUARD_ADDRS op=1 pid=162 code=0f07b708(1) state=0406a920(1) hook=06632a88 dlopen=04019bb1 dlsym=04019c49
+CHECK op=1 pid=162 entry=0f07b709 hook=06632a88 state=0406a920 dlopen=04019bb1 dlsym=04019c49 code_bytes=416 owned_zero_padding=1 pc_clear=1
+INSTALLED selection=0 capacity=24 code_readback=1 hook_readback=1 state_readback=1
+FREEZE threads=190 attached=190 resumed=190 result=0 elapsed_ms=1063
+PHASE freeze_ms=891 preflight_ms=136 write_ms=3 verify_ms=0 resume_ms=33 total_ms=1063
+END result=0 op=1 errno=0
+look: swap done uptime=37.52 87.24
