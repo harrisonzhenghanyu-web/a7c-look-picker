@@ -30,6 +30,11 @@ V3 相对 V2 的三处改动：
   早按 MENU / 猛戳屏幕会把整机冻死（发生过一次）。
 - 触摸面板首次响应需**半按快门**激活；loader 只在 `dlopen` 时点火，
   所以开机后要**轻触屏幕一次**，再长按 MENU 2 s。
+- **每次冷启动前确认机身蓝牙是开着的。** 开机钩子靠"有进程被 exec"点火，
+  蓝牙守护进程 `bsa_server` 是开机早期最早的一批触发者；蓝牙关着 → 钩子可能
+  整轮开机都等不到 → 开机不自启（症状：长按 MENU 没反应，插 USB 反而撞出来）。
+  注意 V2 的 A7C-000 根因**不是**蓝牙（社区实测 `pidof bsa_server=694`，蓝牙是
+  开着的，根因是钩子路径写死 `/tmp`，v2.2.1 已改 `/etc`）；蓝牙这条是预防性要求。
 - 插着 USB 时相机在 service mode，取景被挂起，**看不到颜色变化**（点选是生效的）。
 - `setTerminalEnable`（ProductInfo 0x00f1）在本机永远失败。
   **一律走 FileControl（0xff01）**，装机工具已经这么写了。
@@ -84,17 +89,20 @@ cd D:\A7C项目开发\a7c-look-v3
 | 生成包（从 V2 ELF 提取） | `python tools\v3_package.py from-elf <elf> out.bin --names packages\names-default-18.tsv` |
 | 版式几何自检 | `python tools\check_layout.py` |
 | 状态机单测 | `gcc -std=c11 -Wall -Wextra -Werror -o /tmp/t tests/test_look_menu.c src/look_menu.c && /tmp/t`（WSL 里能跑） |
-| 装机 | `python tools\deploy_v3.py`（一个 FileControl 会话写完 + 回读校验） |
+| 装机（写文件 + 权限 + 回读，一个会话） | `python tools\deploy_v3_full.py --package packages\upstream\default-18-film.bin` |
+| 只读核对机身现状 | `python tools\verify_body.py` |
 | 装/停开机钩子 | `python tools\install_hook_fileonly.py` / `remove_hook_fileonly.py` |
+| 钩子体检 | `python tools\check_hook.py` |
 | 读机上任意文件 | `python tools\read_one.py /setting/zvc/load.log` |
 
 **流程铁律**：写完立刻读回校验 → 拔 USB + 拔电池 10 s → 开机等 30 s–1 min →
-半按快门 → 轻触屏幕 → 长按 MENU 2 s 验证。
+半按快门 → 轻触屏幕 → 长按 MENU 2 s 验证。**开机前确认蓝牙是开着的。**
 
 ## 五、现在的状态
 
 **已完成（离线）**：目录拆分、装载器、浮层、强度、单开关、构建链、包工具、
-几何自检、87 项状态机单测、10 项包指纹单测、6 套上游滤镜包移植、文档。
+几何自检、**410 项主机单测**（菜单 162 / 包指纹 10 / 清单 106 / 简称 132，0 失败）、
+6 套上游滤镜包移植（已入库 `packages/upstream/`）、文档。
 
 **已在 QEMU 模拟器验证**（2026-12-05，详见 `docs/04-verified.md` 第二节）：
 v1 内核**接受** ZVLOOK01 包（`v3: loaded 0x00000012 looks`，load.log rc=0）、
@@ -103,16 +111,20 @@ manifest 三处写成且中文档名是合法 UTF-8、`FD_APPLY` 各档各强度
 模拟器**答不了**：滤镜对画面的实际影响、浮层 UI 与触摸坐标
 （它的按键进不了相机事件循环，hook 一次都没开火）。
 
+**已在真机验证**（2026-12-05/06，四轮复测，详见 `docs/04-verified.md` 第七节）：
+装载链路（`load.log` `count=18 digest=c58dd4af rc=0`）、浮层 attach 与 18 档清单、
+换色有效、强度 10%↔100% 画面明显不同、第 2/3 页新档名可见、通俗简称、
+`收起`/`LOOK 开关` 可碰、开机自启。**V3 的功能项全部有真机证据。**
+
 **没做（按优先级）**：
 
-1. **真机验收**（`docs/04-verified.md` 的 A/B/C/D 四段）——最高优先级，
-   尤其"强度是不是真按比例混合"和浮层的画面与触摸坐标。
-2. **SD 卡导入**：协议就位，缺读卡桥接（`libInfraFsys.so` ABI 要自己核验）。
+1. **SD 卡导入**：协议就位，缺读卡桥接（`libInfraFsys.so` ABI 要自己核验）。
+2. **机身内包选择器**：七套包已在机身，但改 `active` 指针还得连电脑。
 3. **转盘/方向键导航**、**字号层次**（`GEN_Label` 的颜色是资源 id，只有一档）。
 4. **多包并存/热切换**：现在 `active` 指一个包，换包靠冷启动（内核目录提交后即被封）。
    想做热切换需要内核的 hot-bank 分支（`ZVC_CATALOG_HOT_*`），v1 内核没验证过。
-5. **上游包的授权归属**：6 套派生 `.bin` 目前**未入库**，等用户决定是否入库与如何标注
-   （上游代码 GPL-3.0，数据另有条款，详见 `packages/upstream/README.md`）。
+5. **上游包的授权归属**：6 套派生 `.bin` **已入库** `packages/upstream/`，逐档来源与
+   SHA-256 见该目录 README.md；`.bin` 是数据不是 GPL-3.0 代码，`NOTICE` 已声明。
 
 ## 六、已知坑速查
 

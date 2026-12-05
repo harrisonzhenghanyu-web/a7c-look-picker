@@ -1,7 +1,7 @@
 """Install the boot hook so the picker survives a cold boot on a CLEAN body.
 
 Why: a7c-look-picker only replaces /setting/zvc/zvc-boot.sh. Something has to
-call it at boot. That something is this three-piece chain (install.py 默认已装):
+call it at boot. That something is this three-piece chain (this script installs it):
 
     /etc/ld.so.preload          one line: /etc/a6400-autoexec.so
             -> /etc/a6400-autoexec.so   (patched boot hook, 45,428 B)

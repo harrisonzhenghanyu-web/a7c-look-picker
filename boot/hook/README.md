@@ -31,12 +31,30 @@
 ## 装 / 停 / 复现
 
 ```bash
-python install.py                       # 一键：8 文件 + 三件套钩子 + 自检 + loader + 自启
-python tools/install_hook_fileonly.py   # 只补钩子：备份 → 写 .so + autoexec.sh → 合并 preload → 读回校验
+python tools/install_hook_fileonly.py   # 装钩子三件套：备份 → 写 .so + autoexec.sh → 合并 preload → 读回校验
 python tools/check_hook.py              # 只读体检：三件套齐不齐、钩子是 /etc 版还是 /tmp 版
 python tools/patch_boot_hook.py         # 从 upstream 原版字节重新生成发布版（幂等，会断言哈希）
 python tools/remove_hook_fileonly.py    # 回原厂开机行为（清空 preload，可逆）
 ```
+
+> V3 没有顶层 `install.py`（那是 V2 的）。V3 的装机是**两段式**：
+> 先 `tools/install_hook_fileonly.py` 装钩子，再 `tools/deploy_v3_full.py`
+> 写 V3 本体——**相机每次 service 会话结束就退出 USB，两步之间要重新插一次线**。
+> 完整流程见仓库根目录的 `INSTALL.md`。
+
+## 蓝牙要开着
+
+钩子的构造函数要等到**有进程被 exec** 才会被调用。α7C 开机早期会 exec 的进程里，
+**蓝牙守护进程 `bsa_server` 是最早的一批**。蓝牙关着 → 这个触发点没了 →
+钩子可能整轮开机都等不到 → **开机不自启**（长按 MENU 没反应，插一次 USB 反而
+"撞"出来）。
+
+**装完每次冷启动前，确认机身蓝牙是开着的**（`MENU` → `网络` → `蓝牙功能` → 开）。
+
+> 别误会：A7C-000（干净机身不自启）的真正根因**不是**蓝牙——社区实测记录里
+> `pidof bsa_server=694`，蓝牙当时是开着的；根因是钩子路径写死 `/tmp`，
+> 而 `/etc` 比 `/tmp` 先挂载。v2.2.1 起改成 `/etc/autoexec.sh` 之后这条路已经修好。
+> 蓝牙这条是**预防性要求**：保证开机早期一定有一个可挂的进程。
 
 ## 四条硬注意事项
 

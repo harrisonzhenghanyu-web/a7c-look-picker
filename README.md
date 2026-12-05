@@ -1,106 +1,230 @@
-# α7C LOOK Picker — V3
+# α7C LOOK Picker — V3.0
 
 给 Sony **ILCE-7C（α7C，固件 2.00 / `39119_05.2021111501`）** 做的机内 LOOK（电影滤镜）选择器。
 
-**长按 MENU 2 秒**唤出浮层，点一行即时换 look，可调强度。开机自启，不碰机身固件。
+**长按 MENU 2 秒**唤出浮层，点一行即时换 look，可以调强度，开机自启。不碰机身固件。
 
-> 这是 `a7c-look-picker`（V2）的第三代。V2 的浮层在**左侧**竖条里，滤镜曲线**编译进一个 ELF**，
-> 浮层只有左下角一个"离开"。V3 把这三件事都换掉：滤镜外置成可替换的数据包、浮层重做成左侧玻璃栏、
-> 强度变成一等公民。
->
-> **V2 已经放弃**：本仓库不保留 V2 的浮层代码线，也不再维护 V2 的安装链路。
-> V2 的仓库保留在 `a7c-look-picker`（只读参考）。
+![状态：实机跑通](https://img.shields.io/badge/%E5%AE%9E%E6%9C%BA-%E8%B7%91%E9%80%9A-brightgreen)
+![版本：3.0](https://img.shields.io/badge/%E7%89%88%E6%9C%AC-3.0-blue)
+![机型：ILCE-7C](https://img.shields.io/badge/%E6%9C%BA%E5%9E%8B-ILCE--7C-lightgrey)
+![固件：2.00](https://img.shields.io/badge/%E5%9B%BA%E4%BB%B6-2.00-lightgrey)
+![许可：非商用](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-PolyForm%20Noncommercial-orange)
+
+> **装之前先看 [INSTALL.md](INSTALL.md)**，尤其第 0 节：
+> **装完每次冷启动前，请确认相机蓝牙是开着的**（原因见那里）。
+
+![浮层：左侧玻璃栏 + 取景 + 强度条](docs/images/ui-v3.2-panel.png)
+
+*上面是**离线渲染的界面示意图**（几何与配色直接从 `src/look_menu.h` /
+`src/look_ui.c` 解析出来，不是手画的），不是真机截图——机身上所有标签同一字号、
+同一字色，层次靠底色和位置做。*
 
 ---
 
-## V3 做了什么
+## V3.0 做了什么
 
-### 1. 滤镜外置：改一个文件就能换滤镜
+### 1. 滤镜外置：换滤镜不用重编译
 
-V2 的 18 档曲线烤在 `zvc_all_sel1.elf` 里。换一个 look = 重新生成 ELF + 传到机身 + 冷启动，
-而且 UI 里的档名是**编译进 .so 的**（换档名也要重编）。
+V2 的 18 档曲线烤在一个生成好的 `zvc_all_sel1.elf` 里。换一个 look = 重新生成
+ELF + 传到机身 + 冷启动，档名还是**编译进 `.so`** 的。
 
 V3 把曲线从程序里拆出来：
 
 ```
-主机                          机身（/setting/zvc）
-──────────────────────       ─────────────────────────────────────
-packages/default-18.bin  ──▶ look-package.bin   ← 外部滤镜包（ZVLOOK01）
-                              active              ← 一行：装载器该读哪个包
-                              zvc_v3_loader       ← 机内运行时装载器（新增）
-                              look-manifest.txt   ← 装载器写给浮层的清单
+主机                              机身（/setting/zvc）
+────────────────────────       ─────────────────────────────────────────
+packages/default-18.bin  ──▶   look-package.bin   ← 外部滤镜包（ZVLOOK01）
+                                active              ← 一行：装载器该读哪个包
+                                zvc_v3_loader       ← 机内运行时装载器（新增）
+                                look-manifest.txt   ← 装载器写给浮层的清单
 ```
 
-`zvc_v3_loader` 是这次新增的关键件：开机时读 `active` 指向的包，校验（magic / 版本 / 数量 /
-每条 CRC32 / 数值范围），再用**和 V2 那个 ELF 完全相同的内核协议**把槽位推进内核模块，
-最后写一份清单给浮层。浮层从此不再硬编码任何档名——档名来自清单。
+`zvc_v3_loader` 是这次新增的关键件：开机时读 `active` 指向的包，校验
+（magic / 版本 / 数量 / 每条 CRC32 / 数值范围），再用**和 V2 那个 ELF 完全相同的
+内核协议**把槽位推进内核模块，最后写一份清单给浮层。浮层从此不再硬编码任何档名。
 
-换滤镜的代价因此变成：**换掉一个 .bin 文件（或把 active 指到另一个 .bin）+ 冷启动**。
-SD 卡导入是同一套协议的下一步（把包放到卡里，让装载器从卡上读）。
+换滤镜的代价因此变成：**换掉一个 `.bin`（或把 `active` 指到另一个）+ 冷启动**。
+仓库里**带了七套包**（18 档默认包 + 上游 6 套），装机时全部传到机身的
+`/setting/zvc/packs/`，以后换包不用再连电脑传文件。
 
 ### 2. UI 重做：左侧玻璃栏，只有一个 LOOK 开关
 
-V2 的浮层在左边一条 152 px 的竖条里，右边整块留给取景；列表画满 7 行，
-**所有超出真实档数的行都写着"关闭 Look"**——这就是你看到的三个"关闭 LOOK"。
-根因是 `strip_text()` 对所有 `index >= LOOK_COUNT` 都返回"关闭 Look"，而绘制永远画满 7 行。
+V2 的浮层是左边一条 152 px 竖条，列表画满 7 行，**所有超出真实档数的行都写着
+"关闭 Look"**——这就是"三个关闭 LOOK"的来源。
 
 V3 的浮层：
 
 * 面板在**左侧 244 px**（x 0–244），右侧 62% 取景一像素不画
-* 档位行加高到 **42 px**（原来 32 px），手指好按
-* 强度条从面板里挪出来，浮在取景下方，不再挤面板的竖向空间
-* 面板是半透明深色玻璃，档位行只有选中项有底色 + 4 px 橙色竖条
+* 档位行加高到 **40 px**（步距 44），手指好按
+* 强度条从面板里挪出来，**浮在取景下方**，不再挤面板的竖向空间
+* 面板是半透明深色玻璃，只有选中项有底色 + 4 px 橙色竖条
 * 顶部：标题、当前档名、`收起`（只关浮层，不关 look）
 * 中部：6 行档位（最多 18 档 → 3 页）+ `上一页` / `下一页` 通栏键
-* 下部：强度（10 段条 + 百分比 + `-` / `+`）
-* 底部：**唯一**一个 `LOOK 开 / LOOK 关` 开关——关闭只停效果，档位保留，一键回来
+* 下部：**唯一**一个 `LOOK 开 / LOOK 关` 开关——关闭只停效果，档位保留，一键回来
 
-### 3. 强度：10%–100%
+<img src="docs/images/ui-v3.2-strength.png" alt="强度条浮在取景下方，10 段条 + 百分比 + 加减" width="480">
 
-内核的调整字第 24–27 位就是 `strength10`（1..10 ↔ 10%..100%），V2 一直把它固定在 10（100%）。
-V3 让它可调：
+### 3. 强度：10% – 100%，按档记忆
+
+内核调整字的 bit 24–27 就是 `strength10`（1..10 ↔ 10%..100%），V2 一直把它固定在
+10（=100%）。V3 让它可调：
 
 * 拖动分段条，或点 `-` / `+` 逐档加减
-* **按档记忆**：每个 look 各存一个强度，切换回来还是原来的值
+* **按档记忆**：每个 look 各存一个强度，切回来还是原来的值
 * 抬手时写 `/setting/zvc/look-strength.txt`（不逐帧写闪存）
+
+### 4. 通俗简称
+
+列表里显示的是片名的通俗简称（`src/short_names.h`，**按档 id 查**而不是槽位，
+所以同一套 look 出现在别的包里也是同一个简称）：富士 Pro（标准）/ 富士 CC /
+富士 NC / 富士 RA / 富士 NN / 富士 AC（黑白）/ GR 正片 / GR 负片 / 徕卡 M9 /
+柯达 Portra400 / 柯达 Gold200 / 柯达 2383 / 800T……包里仍保留正式片名。
+
+---
+
+## 安装
+
+👉 **完整指引看 [INSTALL.md](INSTALL.md)**（含前置条件、哈希校验、换包、卸载、
+故障对照）。
+
+👉 **想让 AI 替你装？** 把 [INSTALL-WITH-AI.md](INSTALL-WITH-AI.md) 里那段提示词
+整块复制给能跑命令的 AI。
+
+### ⚠️ 蓝牙必须开
+
+**装完以后，每次冷启动之前，先确认机身蓝牙是开着的**
+（`MENU` → `网络` → `蓝牙功能` → 开）。
+
+开机钩子是一个 `ld.so` 预加载件：它的构造函数要等到**有进程被 exec** 才会跑，
+然后去执行 `/etc/autoexec.sh` 拉起开机脚本。α7C 开机早期会 exec 的进程里，
+**蓝牙守护进程 `bsa_server` 是最早的一批**。蓝牙关着 → 这个触发点没了 →
+钩子可能整轮开机都等不到 → **开机不自启**（症状：文件都装了，冷启动后长按 MENU
+没反应；插一次 USB 反而会"撞"出来）。
+
+> 说清楚：A7C-000（干净机身不自启）的真正根因**不是蓝牙**——社区实测记录里
+> `pidof bsa_server=694`，蓝牙当时开着；根因是钩子路径写死 `/tmp`，v2.2.1 已改成
+> `/etc`。蓝牙这条是**预防性要求**，保证开机早期一定有可挂的进程。
+
+### 三分钟速览
+
+```powershell
+git clone -b v3.0 https://github.com/harrisonzhenghanyu-web/a7c-look-picker.git
+cd a7c-look-picker
+
+$env:A7C_TOOLKIT_HOST="$env:USERPROFILE\a7c-work\zv-e10-toolkit-main\linux\host"
+pip install pyusb
+
+# ① 开机钩子三件套（干净机身必须先装）
+python tools\install_hook_fileonly.py
+python tools\check_hook.py
+
+# ② V3 本体（拔插一次 USB 再做）
+python tools\deploy_v3_full.py --package packages\upstream\default-18-film.bin
+
+# ③ 冷启动：拔 USB → 拔电池 10 s → 装回开机 → 确认蓝牙开着 → 等 30–60 s
+#    → 半按快门 → 轻触屏幕 → 长按 MENU 2 s
+```
+
+---
+
+## 现在的状态
+
+| 项目 | 状态 |
+| --- | --- |
+| 外部包 → 内核目录的装载链路 | ✅ **真机验证**（`load.log`：`count=18 digest=c58dd4af rc=0`） |
+| 浮层 UI（左侧玻璃栏 / 翻页 / 收起 / LOOK 开关） | ✅ **真机验证**（触摸日志 + 用户复测确认） |
+| 18 档滤镜换色 | ✅ **真机验证**（拔 USB 看取景，颜色变化可见） |
+| 强度按比例混合（10% ↔ 100%） | ✅ **真机验证**（两档画面明显不同） |
+| 通俗简称显示 | ✅ **真机验证** |
+| 开机自启（钩子三件套） | ✅ 装机 + 冷启动复测通过（v2.2.1 起的 `/etc` 版钩子） |
+| 换滤镜包 | ✅ 七套包已在机身，改 `active` + 冷启动即可（**仍需连电脑**，见 INSTALL.md §7） |
+| 主机侧单测 | ✅ **410 项 0 失败**（菜单 162 / 包指纹 10 / 清单 106 / 简称 132） |
+| 版式几何自检 | ✅ `tools/check_layout.py` 通过 |
+| ABI 门禁 | ✅ 浮层 / 装载器 / 注入器全部 PASS（softfp，无 NEON） |
+| SD 卡导入 | ⏮ 未开始（协议已就位，见 `docs/02-package-format.md`） |
+| 机身内包选择器（不连电脑换包） | ⏮ 未开始 |
+| 转盘 / 方向键导航 | ❌ 未做（键码未取） |
+| 救砖通道 | ❌ **没有**。α7C 没有已验证的 eMMC 恢复路径 |
+
+---
+
+## 效果样张
+
+**18 档全家福**——同一机位、同一场景、拔掉 USB 后逐档实拍：
+
+<img src="docs/images/demo-family.jpg" alt="18 档 look 在同一场景下的对照全家福" width="100%">
+
+**用 NC（Classic Neg.）滤镜拍的猫**——猫毛最容易看出 LUT 的肤色 / 饱和差异：
+
+<img src="docs/images/demo-cat-nc.jpg" alt="用 NC 滤镜拍的猫猫" width="520">
+
+> 样张是 V2 时期用同一套曲线拍的（V3 的滤镜数据没有变），V3 只是把曲线搬到了
+> 外部包里。
+
+---
+
+## 文档
+
+| 文件 | 内容 |
+| --- | --- |
+| [INSTALL.md](INSTALL.md) | **安装指引**（含蓝牙必开、哈希校验、换包、卸载、故障对照） |
+| [INSTALL-WITH-AI.md](INSTALL-WITH-AI.md) | 让 AI 替你装的提示词 |
+| [AI-BRIEF.md](AI-BRIEF.md) | 给接手开发者 / AI 的硬事实与命令 |
+| [CHANGELOG.md](CHANGELOG.md) | V3.0 发布内容与迭代记录 |
+| [VERSIONS.md](VERSIONS.md) | 分支 ↔ 版本 ↔ 内容对照 |
+| [ISSUES.md](ISSUES.md) | 已知问题与限制 |
+| [docs/01-architecture.md](docs/01-architecture.md) | 三层结构与数据流 |
+| [docs/02-package-format.md](docs/02-package-format.md) | ZVLOOK01 包格式 |
+| [docs/03-ui-spec.md](docs/03-ui-spec.md) | UI 规格（几何、命中规则、颜色） |
+| [docs/04-verified.md](docs/04-verified.md) | **验证记录**（离线 / 模拟器 / 真机三段） |
+| [docs/05-upstream-looks.md](docs/05-upstream-looks.md) | 上游滤镜包移植与转换规则 |
+| [NOTICE](NOTICE) | 授权与上游归属 |
+
+**V2 的代码与文档在 `v2.0` 分支**（本仓库默认分支可能还指在那边）。
+V3 不保留 V2 的浮层代码线。
 
 ---
 
 ## 目录
 
 ```
-src/         look_menu.h/.c  交互状态机（纯逻辑，可在主机上单测）
-             look_ui.c       浮层（左侧玻璃栏、档位、浮在取景上的强度条）
-             v3_loader.c     机内运行时装载器（外部包 → 内核目录）
-             pkg_digest.h    包指纹（主机与机身同一份源码）
-             build_v3.py     构建全部产物
-tools/       v3_package.py   ZVLOOK01 包工具（检查 / 从 ELF 提取 / 打包 / v2→v1 转换）
-             check_layout.py 版式几何自检
-             deploy_v3.py    一个 FileControl 会话写完所有文件并回读校验（--package 选包）
-             deploy_tolerant.py 等  ← V2 沿用的装机工具
-tests/       test_look_menu.c 状态机主机单测（87 项）
-             test_pkg_digest.c 包指纹主机单测（10 项）
-packages/    default-18.bin  从 V2 实机验证数据提取的 18 档包
-             names-default-18.tsv
-             upstream/        上游 ZV-E10-Custom-LUT 的 6 套包（转换而来，见 packages/upstream/README.md）
-vendor/      zvc_fl4.ko      **V2 实机验证过的内核**（v1，14252 B）
-             a7c-look-guard.elf  注入器（与 V2 逐字节相同）
-boot/        zvc-boot-v3.sh  开机链：装内核 → 装载包 → 换 loader
-             hook/           开机钩子三件套（与 V2 相同）
-docs/        架构 / 包格式 / UI 规格 / 验证记录 / 上游滤镜移植
+src/         look_menu.h/.c     交互状态机（纯逻辑，主机可单测）
+             look_ui.c          浮层绘制（左侧玻璃栏、档位、强度条）
+             manifest_parse.h   清单解析（主机与机身同一份源码）
+             short_names.h      通俗简称表
+             pkg_digest.h       包内容指纹
+             v3_loader.c        机内运行时装载器（外部包 → 内核目录）
+             build_v3.py        构建全部产物
+tools/       deploy_v3_full.py  一次 service 会话写完 + 权限修复 + 回读校验
+             install_hook_fileonly.py  开机钩子三件套
+             check_hook.py      钩子只读体检
+             verify_body.py     只读核对机身现状
+             v3_package.py      ZVLOOK01 包工具（检查 / 提取 / 打包 / 转换）
+             check_layout.py    版式几何自检
+tests/       test_look_menu.c / test_pkg_digest.c / test_manifest_parse.c /
+             test_short_names.c   共 410 项主机单测
+packages/    default-18.bin     从 V2 实机验证数据提取的 18 档包
+             upstream/          上游 ZV-E10-Custom-LUT 的 6 套包（转换而来）
+vendor/      zvc_fl4.ko         V2 实机验证过的内核（v1，14252 B）
+             a7c-look-guard.elf 注入器
+boot/        zvc-boot-v3.sh     开机链：装内核 → 装包 → 换 loader
+             hook/              开机钩子三件套
+             autoexec.sh        钩子 exec 的入口
+dist/        已构建产物（可直接装机，不必自己编译）
+docs/        架构 / 包格式 / UI 规格 / 验证记录 / 上游移植
 ```
 
 ---
 
-## 构建
+## 构建（想自己改）
 
-需要 ARM 工具链（`arm-none-linux-gnueabihf`）、α7C 固件里的 libc 2.11.2、以及
-[A6400-Extra-Menu](https://github.com/PCIEARIA/A6400-Extra-Menu) 的 `camera/` 目录
-（注入器和 payload 骨架来自那里）。
+需要 ARM 工具链（`arm-none-linux-gnueabihf`）、α7C 固件里的 libc 2.11.2，以及
+[A6400-Extra-Menu](https://github.com/PCIEARIA/A6400-Extra-Menu) 的 `camera/` 目录。
 
 **浮点 ABI 必须是 softfp**：机身自带的 `libc-2.11.2.so` 带 `EF_ARM_ABI_FLOAT_SOFT`
 （`readelf -h` → `Flags: 0x5000002`），所以相机侧代码按 `-mfloat-abi=softfp` 编。
-硬浮点工具链自带的 `libgcc.a` 是按 VFP 传参编的，链不进 softfp 目标，要换成软浮点那一份：
+硬浮点工具链自带的 `libgcc.a` 是按 VFP 传参编的，链不进 softfp 目标，要换成软浮点
+那一份：
 
 ```bash
 cp /usr/lib/gcc-cross/arm-linux-gnueabi/13/libgcc.a "$A7C_ROOT/arm-toolchain/libgcc-softfp.a"
@@ -114,19 +238,11 @@ export A7C_ROOT=/path/to/A7C刷机        # 里面有 arm-toolchain/ 和 a7c-liv
 python src/build_v3.py
 ```
 
-ABI 门禁用实验室的 `tools/verify_elf_abi.py`（零依赖）：
-
-```bash
-python tools/verify_elf_abi.py --mode shared dist/a7c-look-v3.so
-python tools/verify_elf_abi.py --mode exec   dist/zvc_v3_loader.elf
-python tools/verify_elf_abi.py --mode exec --max-glibc 2.11.2 dist/a7c-look-guard.elf
-```
-
 产物（`build/` 与 `dist/`）：
 
 | 文件 | 字节 | 说明 |
 | --- | --- | --- |
-| `a7c-look-v3.so` | 13464 | 浮层（softfp，GLIBC 需求 ≤ 2.4） |
+| `a7c-look-v3.so` | 13532 | 浮层（softfp，GLIBC 需求 ≤ 2.4） |
 | `payload.bin` | 416 | RAM loader 桩，`dlopen("/tmp_bt/a7c-look-v3.so")` |
 | `a7c-look-guard.elf` | 17464 | 注入器（上游源码按 softfp 重编） |
 | `zvc_v3_loader.elf` | 5536 | **新增**：机内运行时装载器（无 libc、无解释器，softfp） |
@@ -142,42 +258,31 @@ gcc -std=c11 -Wall -Wextra -Werror -o /tmp/t tests/test_look_menu.c src/look_men
 gcc -std=c11 -Wall -Wextra -Werror -o /tmp/d tests/test_pkg_digest.c && /tmp/d packages/default-18.bin
 ```
 
-## 装机
+---
 
-机身必须是 **ILCE-7C / FW 2.00 / `39119_05.2021111501`**。地址是硬编码的，别升 2.03。
+## 风险，请先读完这一段
 
-```bash
-python tools/deploy_v3.py     # 一个 FileControl 会话写完 + 回读校验
-```
+* **没有已核实的救砖通道。** α7C 的 eMMC 没有验证过的恢复流程，写坏大概率返厂。
+* **只在 ILCE-7C / FW 2.00 / `39119_05.2021111501` 上验证过。** 地址硬编码，
+  换固件必死。**不要升 2.03。**
+* 换 `.so` 或换滤镜包**必须冷启动**（拔电池 10 秒真断电），只拨电源开关不复位 SoC。
+* 开机后约 37 秒才轮到开机脚本换 loader；**冷启动后等 30 秒 – 1 分钟再操作**，
+  早按 MENU / 猛戳屏幕有把整机冻死的风险（发生过一次）。
+* 触摸面板首次响应要**半按快门**激活；浮层只在 loader 的 `dlopen` 上挂载，
+  所以开机后要**轻触屏幕一次**再长按 MENU。
+* 插着 USB 时相机在 service mode，取景被挂起，**看不到颜色变化**（点选是生效的）。
 
-然后：**拔电池 10 s 真断电** → 开机 → **等 30 s – 1 min** → 半按快门 → 轻触屏幕一次 →
-长按 MENU 2 s。
-
-开机钩子（`/etc/ld.so.preload` → `/etc/a6400-autoexec.so` → `/etc/autoexec.sh`）
-用 `tools/install_hook_fileonly.py` 装，`tools/check_hook.py` 体检，
-`tools/remove_hook_fileonly.py` 撤回。
+能接受这些，再往下看。
 
 ---
 
-## 现在的状态
+## 许可
 
-| 项目 | 状态 |
-| --- | --- |
-| 外部包 → 内核目录的装载链路 | ✅ 离线验证（协议逐条对照上游内核源码） |
-| 浮层 UI 代码 | ✅ 离线编译通过（GLIBC 闸门通过） |
-| 交互状态机 | ✅ 主机单测 87 项全过 |
-| 上游滤镜包移植 | ✅ 6 套上游包已转成 v1（富士包与上游旧包 12/12 逐字节相同） |
-| 包身份指纹 | ✅ 主机/机身同一份源码，单测 10 项全过 |
-| 版式几何 | ✅ 自检无重叠 |
-| 装载器 ELF 结构 | ✅ 静态 ARM EXEC，无解释器，双 LOAD 段 |
-| **真机：包能否被内核接受** | ⏳ **未验证**（第一优先级） |
-| **真机：强度是否真的生效** | ⏳ **未验证** |
-| **真机：滑杆坐标是否准** | ⏳ **未验证** |
-| **真机：浮层观感** | ⏳ **未验证** |
-| SD 卡导入 | ⏮ 未开始（协议已就位，见 `docs/02-package-format.md`） |
+整仓 **PolyForm Noncommercial 1.0.0，禁止商用**（见 [LICENSE](LICENSE) 与
+[NOTICE](NOTICE)）。上游归属：PCIEARIA/A6400-Extra-Menu（注入器机制）、
+dino2048/ZV-E10-Custom-LUT（内核协议与滤镜数据，MIT）、
+ivica00/sony-a6400-research。滤镜数据里含 Glass Works 的 CC BY 4.0 作品，
+署名要求见 NOTICE。
 
-## 风险
-
-和 V2 一样：**没有已核实的救砖通道**。装载器只写 `/setting/zvc/` 下的普通文件，
-不改固件分区，但写坏 `/etc` 之类的仍然只能返厂。换 `.so` 必须冷启动（拔电池真断电）。
-内核用的是 **V2 实机验证过的 v1 版本**，没有用 V2.3 那套没验证过的 v2 内核（coef24 / 2096 B 包）。
+Sony、α7C、ILCE-7C 是 Sony Corporation 的商标。本项目与 Sony 无关，
+未获其授权或认可。修改相机存储内容可能导致设备无法使用且无官方恢复途径。

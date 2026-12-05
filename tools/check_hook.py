@@ -107,7 +107,7 @@ def complete(camera):
     elif hook_sha == SHA_TMP:
         log(f"  钩子 .so           : 有，但**是写死 /tmp 的原版**（sha256 {hook_sha[:12]}…）")
         log("                       → 干净机身上开机 500 秒也不会被调用，插 USB 才撞得出来（A7C-000）")
-        log("                       → python tools/patch_boot_hook.py 后重跑 install.py")
+        log("                       → python tools/patch_boot_hook.py 后重跑 tools/install_hook_fileonly.py")
     else:
         log(f"  钩子 .so           : 有，第三方版本（sha256 {hook_sha[:12]}…，不是本仓库发的）")
     log(f"  /etc/autoexec.sh   : {'有' if has_entry else '没有 —— 钩子 exec 不到东西，开机不会自启'}")
@@ -116,10 +116,10 @@ def complete(camera):
     if boot and has_preload and has_hook and has_entry and hook_sha == SHA_ETC and not disabled:
         log("  → 三件套齐全且是 /etc 版，冷启动会自启（记得等 30 s–1 min 再操作）")
     elif boot and has_hook and hook_sha == SHA_TMP:
-        log("  → 钩子是 /tmp 版：干净机身上不会自启。跑 python install.py 换成 /etc 版。")
+        log("  → 钩子是 /tmp 版：干净机身上不会自启。跑 python tools/install_hook_fileonly.py 换成 /etc 版。")
     elif boot and not (has_preload and has_hook and has_entry):
         log("  → 插件文件在，但钩子链不完整：重启后不会自启。")
-        log("     跑一次 python install.py（或 tools/install_hook_fileonly.py）补齐三件套。")
+        log("     跑一次 python tools/install_hook_fileonly.py 补齐三件套。")
     else:
         log("  → 信息不足，按上面每行自行判断。")
 
