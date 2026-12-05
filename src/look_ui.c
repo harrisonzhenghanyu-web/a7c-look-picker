@@ -462,17 +462,26 @@ static void draw(void) {
         place(ui.row_accent, 0, 0, 0, 0, 0);
     }
 
-    /* paging */
-    place(ui.prev_btn, 0, RAIL_X0, PREV_Y0, RAIL_X1 - RAIL_X0, PREV_Y1 - PREV_Y0);
-    ui.set_color(ui.prev_btn, m->zone == LZ_PREV ? C_BTN_DOWN : C_BTN);
-    place(ui.labels[LBL_PREV], 1, INNER_X0, PREV_Y0 + 2, 120, 24);
-    ui.set_text(ui.labels[LBL_PREV], "上一页");
-    place(ui.next_btn, 0, RAIL_X0, NEXT_Y0, RAIL_X1 - RAIL_X0, NEXT_Y1 - NEXT_Y0);
-    ui.set_color(ui.next_btn, m->zone == LZ_NEXT ? C_BTN_DOWN : C_BTN);
-    place(ui.div_pager, 0, INNER_X0, PAGER_DIV_Y, INNER_X1 - INNER_X0, 1);
-    ui.set_color(ui.div_pager, C_DIV);
-    place(ui.labels[LBL_NEXT], 1, INNER_X0, NEXT_Y0 + 2, 120, 24);
-    ui.set_text(ui.labels[LBL_NEXT], "下一页");
+    /* paging: a package that fits on one page has no pager at all, so the
+     * buttons cannot look live while doing nothing. */
+    if (look_v3_page_count(m) <= 1) {
+        place(ui.prev_btn, 0, 0, 0, 0, 0);
+        place(ui.next_btn, 0, 0, 0, 0, 0);
+        place(ui.div_pager, 0, 0, 0, 0, 0);
+        ui.set_text(ui.labels[LBL_PREV], "");
+        ui.set_text(ui.labels[LBL_NEXT], "");
+    } else {
+        place(ui.prev_btn, 0, RAIL_X0, PREV_Y0, RAIL_X1 - RAIL_X0, PREV_Y1 - PREV_Y0);
+        ui.set_color(ui.prev_btn, m->zone == LZ_PREV ? C_BTN_DOWN : C_BTN);
+        place(ui.labels[LBL_PREV], 1, INNER_X0, PREV_Y0 + 2, 120, 24);
+        ui.set_text(ui.labels[LBL_PREV], "上一页");
+        place(ui.next_btn, 0, RAIL_X0, NEXT_Y0, RAIL_X1 - RAIL_X0, NEXT_Y1 - NEXT_Y0);
+        ui.set_color(ui.next_btn, m->zone == LZ_NEXT ? C_BTN_DOWN : C_BTN);
+        place(ui.div_pager, 0, INNER_X0, PAGER_DIV_Y, INNER_X1 - INNER_X0, 1);
+        ui.set_color(ui.div_pager, C_DIV);
+        place(ui.labels[LBL_NEXT], 1, INNER_X0, NEXT_Y0 + 2, 120, 24);
+        ui.set_text(ui.labels[LBL_NEXT], "下一页");
+    }
 
     /* Strength: a floating bar over the live view, outside the panel, so
      * the rows can grow and the finger always lands on a big target. */

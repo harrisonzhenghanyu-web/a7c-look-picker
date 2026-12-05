@@ -107,11 +107,24 @@ def make_bright_frame(path: Path) -> Path:
 
 
 def main() -> int:
-    args = [a for a in sys.argv[1:] if not a.startswith("-")]
+    argv = sys.argv[1:]
     outdir = ROOT / "build" / "ui-mock"
-    for i, a in enumerate(sys.argv):
-        if a == "-o" and i + 1 < len(sys.argv):
-            outdir = Path(sys.argv[i + 1])
+    package = ROOT / "packages" / "default-18.bin"
+    args = []
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "-o" and i + 1 < len(argv):
+            outdir = Path(argv[i + 1])
+            i += 2
+            continue
+        if a == "--package" and i + 1 < len(argv):
+            package = Path(argv[i + 1])
+            i += 2
+            continue
+        if not a.startswith("-"):
+            args.append(a)
+        i += 1
     bg_path = Path(args[0]) if args else None
     if bg_path is None:
         for cand in (ROOT / "build" / "lcd.png", ROOT / "build" / "liveview.png"):
@@ -125,7 +138,7 @@ def main() -> int:
 
     d = read_defines(ROOT / "src" / "look_menu.h")
     pal = read_palette(ROOT / "src" / "look_ui.c")
-    looks = read_looks(ROOT / "packages" / "default-18.bin")
+    looks = read_looks(package)
     outdir.mkdir(parents=True, exist_ok=True)
 
     font_path = None
@@ -207,11 +220,12 @@ def main() -> int:
                       pal["ACCENT"])
             text(img, (d["ROW_TEXT_X"], y + row_dy), looks[index][1], F, LABEL)
 
-        # paging
-        blend(img, (RAIL_X0, d["PREV_Y0"], RAIL_X1, d["PREV_Y1"]), pal["BTN"])
-        text(img, (INNER_X0, d["PREV_Y0"] + 2), "上一页", F, LABEL)
-        blend(img, (RAIL_X0, d["NEXT_Y0"], RAIL_X1, d["NEXT_Y1"]), pal["BTN"])
-        text(img, (INNER_X0, d["NEXT_Y0"] + 2), "下一页", F, LABEL)
+        # paging: a package that fits on one page has no pager at all
+        if len(looks) > rows:
+            blend(img, (RAIL_X0, d["PREV_Y0"], RAIL_X1, d["PREV_Y1"]), pal["BTN"])
+            text(img, (INNER_X0, d["PREV_Y0"] + 2), "上一页", F, LABEL)
+            blend(img, (RAIL_X0, d["NEXT_Y0"], RAIL_X1, d["NEXT_Y1"]), pal["BTN"])
+            text(img, (INNER_X0, d["NEXT_Y0"] + 2), "下一页", F, LABEL)
 
         # strength: a floating bar over the live view, outside the panel
         blend(img, (d["STR_BAR_X0"], d["STR_BAR_Y0"], d["STR_BAR_X1"], d["STR_BAR_Y1"]),
@@ -277,8 +291,9 @@ def main() -> int:
                 f"列表 {rows} 行 × {d['ROW_H']} px")
             # the bottom group sits in the column next to the panel, the
             # strength bar owns the bottom of the live view
-            box(RAIL_X0, d["PREV_Y0"], RAIL_X1, d["PREV_Y1"], "上一页")
-            box(RAIL_X0, d["NEXT_Y0"], RAIL_X1, d["NEXT_Y1"], "下一页")
+            if len(looks) > rows:
+                box(RAIL_X0, d["PREV_Y0"], RAIL_X1, d["PREV_Y1"], "上一页")
+                box(RAIL_X0, d["NEXT_Y0"], RAIL_X1, d["NEXT_Y1"], "下一页")
             box(RAIL_X0, d["TOGGLE_Y0"], RAIL_X1, d["TOGGLE_Y1"], "LOOK 开关")
             box(d["STR_BAR_X0"], d["STR_BAR_Y0"], d["STR_BAR_X1"], d["STR_BAR_Y1"],
                 "强度条（浮在取景上）", x_right=636, chip_y=406)
@@ -292,13 +307,21 @@ def main() -> int:
 
     bright = make_bright_frame(outdir / "bg-bright.png")
 
+    rows = d["LOOK_ROWS"]
+    pages = (len(looks) + rows - 1) // rows
     render(page=0, sel=1, last=1, strength=10, look_on=True, name="01-open-100")
     render(page=0, sel=1, last=1, strength=5, look_on=True, name="02-strength-50")
     render(page=0, sel=1, last=1, strength=1, look_on=True, name="03-strength-10")
-    render(page=1, sel=12, last=12, strength=10, look_on=True, name="04-page2")
-    render(page=2, sel=13, last=13, strength=10, look_on=True, name="05-page3")
+    # The page scenes only exist when the package really has that many looks.
+    if pages >= 2:
+        pick = rows + 1
+        render(page=1, sel=pick, last=pick, strength=10, look_on=True, name="04-page2")
+    if pages >= 3:
+        pick = 2 * rows + 1
+        render(page=2, sel=pick, last=pick, strength=10, look_on=True, name="05-page3")
     render(page=0, sel=0, last=1, strength=10, look_on=False, name="06-look-off")
-    render(page=0, sel=4, last=4, strength=10, look_on=True, name="07-layout", annotate=True)
+    pick = min(4, len(looks))
+    render(page=0, sel=pick, last=pick, strength=10, look_on=True, name="07-layout", annotate=True)
     render(page=0, sel=1, last=1, strength=10, look_on=True, name="08-bright-scene",
            background=bright)
     return 0
