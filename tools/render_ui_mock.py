@@ -233,15 +233,40 @@ def main() -> int:
         text(img, (INNER_X0, d["HINT_Y0"]), "长按 MENU 收起", F, LABEL)
 
         if annotate:
+            # Call-out boxes with the label in the empty live-view area, so
+            # nothing is written on top of the overlay itself.
             draw = ImageDraw.Draw(img)
             cyan = (0, 226, 232, 255)
+            chip_bg = (0, 20, 24, 210)
+            columns = (388, 300, 200)
+            taken = {c: [] for c in columns}
 
-            def box(x0, y0, x1, y1, label):
+            def place_chip(x_right, y_want, label, leader_to=None):
+                # first column that still has a free slot next to the wanted y
+                for col in (x_right,) + tuple(c for c in columns if c != x_right):
+                    used = taken[col]
+                    for dy in (0, -19, 19, -38, 38, -57, 57, -76, 76, -95, 95):
+                        y = y_want + dy
+                        if y < 2 or y > 466:
+                            continue
+                        if any(abs(y - t) < 18 for t in used):
+                            continue
+                        used.append(y)
+                        w = draw.textlength(label, font=f_small)
+                        x = col - w
+                        draw.rectangle([x - 3, y - 1, col + 3, y + 17],
+                                       fill=chip_bg, outline=cyan)
+                        draw.text((x, y), label, font=f_small, fill=cyan)
+                        if leader_to is not None:
+                            draw.line([col + 3, y + 8, leader_to, y + 8], fill=cyan)
+                        return
+
+            def box(x0, y0, x1, y1, label, x_right=388):
                 draw.rectangle([x0, y0, x1, y1], outline=cyan, width=1)
-                draw.text((x0 + 2, max(0, y0 - 15)), label, font=f_small, fill=cyan)
+                place_chip(x_right, (y0 + y1) // 2 - 8, label, leader_to=x0)
 
-            box(0, 0, RAIL_X0 - 2, 479, "取景区 62%")
-            box(RAIL_X0, 0, RAIL_X1 - 1, 479, "浮层 38%")
+            draw.line([RAIL_X0, 0, RAIL_X0, 479], fill=cyan, width=1)
+            # the controls first, the two areas last (they take the free slots)
             box(INNER_X0, d["TITLE_Y0"], d["CLOSE_X0"] - 6, d["TITLE_Y1"], "标题")
             box(d["CLOSE_X0"], d["CLOSE_Y0"], d["CLOSE_X1"], d["CLOSE_Y1"], "收起")
             box(INNER_X0, d["CUR_Y0"], INNER_X1, d["CUR_Y1"], "当前项")
@@ -250,11 +275,15 @@ def main() -> int:
             box(RAIL_X0, d["PREV_Y0"], RAIL_X1, d["PREV_Y1"], "上一页")
             box(RAIL_X0, d["NEXT_Y0"], RAIL_X1, d["NEXT_Y1"], "下一页")
             box(INNER_X0, d["STR_LBL_Y0"], INNER_X1, d["STR_LBL_Y1"], "强度标签/数值")
-            box(396, d["TRACK_Y0"], 436, d["TRACK_Y1"], "-")
-            box(d["TRACK_X0"], d["TRACK_Y0"] + 6, d["TRACK_X1"], d["TRACK_Y0"] + 20, "滑杆 10 段")
-            box(584, d["TRACK_Y0"], 624, d["TRACK_Y1"], "+")
-            box(RAIL_X0, d["TOGGLE_Y0"], RAIL_X1, d["TOGGLE_Y1"], "LOOK 开关")
-            box(INNER_X0, d["HINT_Y0"], INNER_X1, d["HINT_Y1"], "提示")
+            box(d["TRACK_X0"], d["TRACK_Y0"] + 6, d["TRACK_X1"], d["TRACK_Y0"] + 20,
+                "滑杆 10 段")
+            box(396, d["TRACK_Y0"], 436, d["TRACK_Y1"], "- 按钮", x_right=300)
+            box(584, d["TRACK_Y0"], 624, d["TRACK_Y1"], "+ 按钮", x_right=300)
+            box(RAIL_X0, d["TOGGLE_Y0"], RAIL_X1, d["TOGGLE_Y1"], "LOOK 开关", x_right=300)
+            box(INNER_X0, d["HINT_Y0"], INNER_X1, d["HINT_Y1"], "提示", x_right=300)
+            # the two areas, parked in the empty live-view area
+            place_chip(300, 120, "取景区 62% = 396 px")
+            place_chip(300, 142, "浮层 38% = 244 px")
 
         out = outdir / f"ui-mock-{name}.png"
         img.convert("RGB").save(out)
