@@ -28,6 +28,35 @@ python install.py                                # 传 8 个文件 + 装钩子�
 
 相机 shell 里很多常规命令没有：**没有** `xxd sha256sum tail tr printf df head du stat file ps wc`。有 `dd ls grep sed cat cp mount insmod sync cmp echo chmod sleep rm pidof`，外加 `busybox`。写脚本时按这个来。
 
+## 0.2 macOS（Apple Silicon / Intel 均实测路径一致）
+
+macOS 上有三件事和 Windows 不同，其余流程完全一样：
+
+**1. 提权。** 相机以 MSC 模式插上后，接口被 `AppleUSBMassStorageClass` 内核驱动占用，普通用户 `claim`/`detach` 直接 `Access denied (insufficient permissions)`；**以 root 运行才能抢过来**。仓库自带一条命令的入口（弹一次管理员密码窗，照 zv-e10-toolkit `scripts/lib.sh` 的做法经 `launchctl asuser` 以 root 重跑自身）：
+
+```bash
+brew install libusb
+git clone https://github.com/dino2048/zv-e10-toolkit /path/to/zv-e10-toolkit
+sh /path/to/zv-e10-toolkit/linux/scripts/setup.sh      # 建 .venv、装依赖、拉 Sony-PMCA-RE
+export A7C_TOOLKIT_HOST=/path/to/zv-e10-toolkit/linux/host
+
+scripts/run-macos-admin.sh --status    # 只读体检
+scripts/run-macos-admin.sh             # 完整安装
+```
+
+（`run-macos-admin.sh` 默认找本仓库旁边的 `../zv-e10-toolkit`，也可用 `A7C_TOOLKIT_HOST` 指定。）
+
+**2. 会话时序。** PMCA 的 `senserShellCommand` 在 `complete()` 回调返回后会发 StopSenser，相机随即退出 service mode。老版 `a7c_lookctl.py` 绑定完设备就返回、事后再用句柄——Windows 上侥幸能用，macOS 上第一条命令就是 `No such device (it may have been disconnected)`。v2.3 起会话由后台线程持有，`close()` 才收尾。
+
+**3. 冷启动时间窗。** guard 的 `check`/`install` 只在**冷启动后约 1 分钟内**能通过（`hook` 处必须是原厂 12 字节；相机跑久了 dlopen 桩会被运行时改写，guard 按 design 拒绝）。在高 uptime 机身上手动 `install.py` 会报 `GUARD_FAIL reason=probe_hook`——**这不是坏了**：拔电池冷启动一次，开机脚本在 ~45 s 自动完成 `CHECK → INSTALLED → swap done`（见 [`evidence/macos-install-20261205.log`](evidence/macos-install-20261205.log)）。
+
+另外两个 macOS 上的节奏问题（同样不影响正确性）：
+
+- **每场 senser 会话结束相机都会掉线重枚举**（StopSenser、大删文件后都会），等 ~20 s 它自己回到 `054C:0D29` 再跑下一场；
+- 宿主进程可能悬死在死句柄上（libusb 在 darwin 上的已知怪癖）：杀掉重跑即可，`install.py` 与卸载脚本的步骤都是幂等的。
+
+卸载也走同一条提权路（FileControl 没有删除能力，用相机 shell 的 `busybox rm`；顺序 preload → autoexec.sh → hook `.so` → `/setting/zvc`，见 [`evidence/macos-uninstall-20261205.log`](evidence/macos-uninstall-20261205.log)）。
+
 ## 1. 手动装一次（RAM only，重启即失效）
 
 ```bash

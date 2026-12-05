@@ -30,6 +30,7 @@
 - `/etc` 与 `/tmp` 共用 `/dev/nflasha10` 同一 inode：`/etc/a6400-autoexec.so` ≡ `/tmp/a6400-autoexec.so`。**绝不要 `rm /tmp/a6400-autoexec.so`。** 停用钩子请清空 `/etc/ld.so.preload`（`tools/remove_hook_fileonly.py`）。`/etc/autoexec.sh` 是普通文件、**不在这个同 inode 里**，删了同样是关掉自启。
 - 插着 USB 时相机处于 service mode，取景被挂起，**看不到颜色变化**；点选是生效的，拔线才显。
 - `setTerminalEnable`（ProductInfo 17 B 包）在本机永远失败，**不要再用终端/服务 shell 路线**，一律走 FileControl。
+- **macOS（v2.3 起）**：装/卸/体检一律 `scripts/run-macos-admin.sh [--status]`，以 root 运行（一次管理员密码弹窗；普通用户抢不到 MSC 接口）。三条节奏：每场 senser 会话结束相机掉线、等 ~20 s 再跑下一场；进程悬死在死句柄上就杀掉重跑（脚本幂等）；guard 只在**冷启动后 ~1 min** 装得上（A7C-015），高 uptime 报 `probe_hook` 就拔电池冷启动让开机脚本收口，别手动重试。
 
 ---
 
@@ -53,6 +54,7 @@ cd C:\Users\z\Doubao\chats\2026-11-27\new-chat\a7c-look-picker
 | 体检钩子 | `python tools\check_hook.py` |
 | 判是否真冷启动 | `python tools\inspect_files.py`（比 `/setting/zvc` 与 `/tmp_bt` 的 md5 + boot 日志末尾） |
 | 看 18 档实拍偏差 | `python tools\analyze_look_cast.py`（→ `docs/look-cast.md` / `.json`） |
+| macOS 装/体检/卸载 | `scripts/run-macos-admin.sh [--status]`（自动提权；前提见 `docs/03-install.md` 0.2） |
 
 Python 解释器用 `C:\Users\z\a7c-work\zv-e10-toolkit-main\linux\.venv\Scripts\python.exe`（3.13，含 pyelftools / capstone / keystone / PIL）。
 

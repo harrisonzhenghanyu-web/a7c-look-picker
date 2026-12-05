@@ -1,0 +1,35 @@
+# macOS 彻底卸载实录（2026-12-05，同台机身）
+
+> 卸载脚本按顺序执行：rm /etc/ld.so.preload → rm /etc/autoexec.sh →
+> rm /etc/a6400-autoexec.so → rm -rf /setting/zvc → 清 /tmp_bt 残留 → sync。
+> 相机 shell 无 unlink 能力的 FileControl 走不了删除，全部用 busybox rm。
+> 每块为工具原样返回，未做改动。
+
+## 第一轮（执行完全部删除后，收尾校验时相机掉会话，进程悬死；杀掉重跑）
+
+## 第二轮（幂等重跑）——卸载前状态即已显示全部删除完成
+
+```
+== 卸载前状态 ==
+cat: /etc/ld.so.preload: No such file or directory
+ls: /etc/a6400-autoexec.so: No such file or directory
+ls: /etc/autoexec.sh: No such file or directory
+[停用钩子链 (preload)] preload-removed
+[删钩子入口 autoexec.sh] autoexec-removed
+[删钩子 .so] hook-so-removed
+[删 /setting/zvc 全部文件] zvc-removed
+[清 /tmp_bt 残留] tmp-cleaned
+
+== 卸载后校验（应全部 No such file） ==
+ls: /etc/ld.so.preload: No such file or directory
+ls: /etc/a6400-autoexec.so: No such file or directory
+ls: /etc/autoexec.sh: No such file or directory
+ls: /setting/zvc: No such file or directory
+```
+
+## 读法
+
+- 四项校验全部 `No such file or directory` = 相机侧文件全清，开机回到 100% 原厂。
+- 「删完大文件后相机掉线、宿主进程悬死」与 StopSenser 后掉线同一性质：
+  等待 ~20 s 相机重新枚举回 MSC（`054C:0D29`）即可继续；脚本写成幂等，杀掉重跑无损。
+- RAM 里的 loader 不需要单独 remove：最后拔电池 10 s 即归零。

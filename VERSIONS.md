@@ -4,6 +4,21 @@
 
 ---
 
+## v2.3 — 2026-12-05（macOS 安装支持，A7C-009 关闭）
+
+不动成像、浮层与开机链路，只让「一条命令装好」在 macOS 上也成立。
+
+| 项 | 内容 |
+|---|---|
+| 会话 | `tools/a7c_lookctl.py`：senser 会话由后台线程持有至 `close()`，StopSenser 收尾移到最后；macOS 上句柄不再先于脚本死亡 |
+| 干净机身 | `install.py`：`upload_all` 先 `busybox mkdir -p /setting/zvc`（FileControl WRITE 对不存在目录报 error 130），顺带探测 `/tmp_bt` |
+| 编码 | `install.py --status` 的 6 处中文回退串 ASCII 化，修掉任何平台都会炸的 `UnicodeEncodeError` |
+| 提权入口 | 新增 `scripts/run-macos-admin.sh`：一次管理员弹窗，`launchctl asuser` 以 root 重跑自身，内置 toolkit/venv 探测 |
+| 时间窗 | 确认 guard 的 `check/install` 只在冷启动后 ~1 min 内可用（A7C-015 登记），出口 = 拔电池冷启动让开机脚本自动装（实测 45.85 s `swap done`） |
+| 存档 | `docs/evidence/macos-install-20261205.log`、`macos-uninstall-20261205.log`（安装/卸载全程实机输出） |
+
+---
+
 ## v2.2.1 — 2026-12-01（开机自启收口，A7C-000 关闭）
 
 只动"装一次、永久自启"这条链路，不碰成像与浮层。

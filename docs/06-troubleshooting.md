@@ -75,3 +75,19 @@ payload 只挂在 `libObj` 的 `dlopen` 桩上，**开机后必须先发生一�
 `GEN_Label` 构造完必须往对象 `+0x2b4` 写 6 个 u32 属性（字体 id、颜色、对齐…），否则 `+0x1f4` 的字体指针为空，`setTextDirect` 直接崩。`make()` 里那段 `attributes[6]` 不能省。
 
 另一个：偷 vtable 做心跳时必须校验 `vtable[32] == onAnimate`，不等就直接放弃（返回 -6）。硬塞进去会在索尼下一次换 UI 时崩。
+
+## 13. macOS：`Access denied (insufficient permissions)`，根本连不上相机
+
+MSC 接口被 macOS 内核驱动占着，普通用户拿不到。**以 root 跑**（`scripts/run-macos-admin.sh`，会弹一次管理员密码窗）。Windows 的等价物是 Zadig 装 libusb0 驱动。
+
+## 14. `Senser file control error 130` = 路径不存在
+
+130 就是这台机身的「No such file or directory」：读不存在的文件、往不存在的目录写，都是它。最常见的是干净机身没有 `/setting/zvc` 直接开写——v2.3 起 `install.py` 第 1 步会先 `busybox mkdir -p`。读探针（`/etc/ld.so.conf` 之类）报 130 属正常，不是故障。
+
+## 15. `GUARD_FAIL reason=probe_hook`：相机 uptime 太高
+
+guard 要求 `hook` 处（`06632a88`，落在 `06015000-0736b000 r-xp /usr/lib/libObj.so`）是**原厂 12 字节**。相机跑久了这块 dlopen 桩会被运行时改写，探测对不上就拒绝继续——**只有冷启动后约 1 分钟内能手动装**。别反复重试：直接拔电池 10 s 冷启动，开机脚本在 ~45 s 自动完成安装（日志见 `docs/evidence/macos-install-20261205.log`）。
+
+## 16. macOS：每场会话结束相机掉线 / 宿主进程悬死
+
+正常现象：StopSenser、大删文件之后相机都会退出 service mode 重新枚举，期间 `No such device` / `GenericUsbException` 都会出现。**等 ~20 s** 相机回到 `054C:0D29` 再跑下一场。宿主进程悬死在死句柄上时（libusb 的 darwin 怪癖）直接杀掉重跑——脚本是幂等的，删过的文件再删一遍没有副作用。

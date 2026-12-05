@@ -127,6 +127,35 @@
 
 处置建议：重装 Python（勾选 Add to PATH）+ 安装 VC++ 2015-2022 x64 运行库。
 
+### A7C-009 macOS 上装不上：会话时序 / 干净机身目录 / 非 ASCII 命令三连坑 `FIXED（v2.3）`
+
+**状态** `FIXED`（2026-12-05，macOS 实机全程验证）
+
+**现象**：在 macOS（Apple Silicon，libusb 1.0.30）上按 README 走，连续撞三堵墙——
+
+1. root 之外完全连不上相机：MSC 接口被 `AppleUSBMassStorageClass` 占用，`claim`/`detach_kernel_driver` 均 `Access denied (insufficient permissions)`；
+2. 提权后走到第 1 步就死：第一条 `cam.put` 报 `Senser file control error 130`——干净机身**没有 `/setting/zvc` 目录**，FileControl WRITE 直接拒绝；
+3. `install.py --status` 崩 `UnicodeEncodeError: 'ascii' codec can't encode character '\u7a7a'`——`do_status` 里 6 处 `cam.sh` 的中文回退串过不了终端通道的 ASCII 编码（**任何平台都会崩**，与 macOS 无关）。
+
+修好前两坑后又在第 3 步（`check`）撞上 `GUARD_FAIL reason=probe_hook`——那不是本条的锅，见 A7C-015。
+
+**原因**：
+
+1. macOS 无 Zadig 等价物，raw USB 访问只能提权（zv-e10-toolkit 文档同款做法：`osascript` 管理员弹窗 + `launchctl asuser`）；
+2. `upload_all` 直接开写 `/setting/zvc/…`，从不建目录。作者机身与社区验证机都带着 film runtime 时代的 `/setting/zvc`，所以这个坑在 Windows 上从未暴露；
+3. `zve10_common.frame(...).encode("ascii")` 是硬编码 ASCII，shell 命令串里一个非 ASCII 字符就炸。`do_status` 的 `echo '(空)'`、`'hook: 在'` 等 6 处全部踩线；
+4. 顺带：`a7c_lookctl.py` 的 `open()` 把设备绑定后**在 `senserShellCommand` 返回之后**才用句柄——PMCA 在 `complete()` 回调返回后即发 StopSenser，macOS 上相机立刻退出 service mode，第一条命令就 `No such device`。Windows 上此路径侥幸可用。
+
+**修复（v2.3）**：
+
+- `install.py`：`upload_all` 先 `busybox mkdir -p /setting/zvc` 并校验（顺带探测 `/tmp_bt`）；`do_status` 的 6 处 shell 回退串全部 ASCII 化（打印标签仍是中文）；
+- `tools/a7c_lookctl.py`：senser 会话改由后台线程持有（`complete()` 回调里等 `close()` 放行），`close()` 才让 StopSenser 收尾——全部 `sh()/put()/get()` 都发生在会话存活期内。这是 zv-e10-toolkit 在 macOS 上验证过的同款模式；
+- 新增 `scripts/run-macos-admin.sh`：非 root 时自动弹一次管理员密码窗以 root 重跑自身，内置 toolkit/venv 探测。
+
+**验证记录（2026-12-05，ILCE-7C FW 2.00 实机，macOS）**：`docs/evidence/macos-install-20261205.log`——干净机身基线 → 8 文件 + 钩子三件套全部读回一致 → 冷启动后开机日志 `INSTALLED code_readback=1 hook_readback=1 state_readback=1` / `swap done uptime=45.85` → `/tmp_bt/a7c-look-ui2.so` 三段映射在 `im.elf` maps 中。卸载验证：`docs/evidence/macos-uninstall-20261205.log`。
+
+**仍未验**：Intel Mac；`run-macos-admin.sh` 的默认 `../zv-e10-toolkit` 相对布局（实测用的是显式 `A7C_TOOLKIT_HOST`）。
+
 
 
 ***
@@ -164,6 +193,18 @@ service mode 下实时取景被挂起，LUT 采样不跑。**点选是生效的�
 **状态** `OPEN`（能力边界）
 
 没有验证第二台机身、第二个固件版本、也没有 ZV-E10 之外的映射。要做就得重做地址与 payload 长度，属于新工程而非 bug 修复。
+
+### A7C-015 guard 的 check/install 有「冷启动时间窗」：高 uptime 机身必报 probe_hook
+
+**状态** `OPEN`（设计约束，已有可靠出口）
+
+**现象**：相机连续开机超过约 30 分钟后，`check` / `install` 阶段 guard 报 `GUARD_FAIL reason=probe_hook rx=06015000-0736b000`、`END result=-12`。`hook=06632a88` 明明落在正确的 `r-xp /usr/lib/libObj.so` 区域里，FREEZE/RESUME 也全部正常。
+
+**原因**：guard 的前验要求 `hook` 处是**原厂 12 字节的 dlopen 桩**。相机运行一段时间后，这块桩字节会被运行时（惰性绑定/桩改写）动过，字节比对不再通过，guard 按 design 拒绝继续——这是防呆，不是故障。冷启动后约 1 分钟内字节是原厂状态，guard 全链通过（实测开机 45.85 s 即 `INSTALLED ... readback=1` 全绿）。
+
+**出口**（不需要改代码）：**拔电池 10 s 真断电冷启动，让开机脚本自动装**。`zvc-boot.sh` 在开机 ~37–46 s 完成摘旧装新，天然落在时间窗内。手动在高 uptime 机身上反复重试 `install.py` 没有意义。
+
+**待办**：guard 侧可以考虑把「原厂字节」前验放宽为「hook 处是我们的分支 OR 原厂字节」，让高 uptime 机身上的手动 remove→install 也能跑；涉及 vendor 产物重编，暂不动。
 
 
 
