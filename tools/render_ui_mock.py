@@ -5,9 +5,13 @@ Geometry comes from src/look_menu.h, palette from src/look_ui.c, look names
 from the real package (packages/default-18.bin), so the picture cannot drift
 away from the code.
 
-This is a mock-up, not a screen capture: it approximates the camera's alpha
-blending and font metrics. Text size and spacing on the body are still to be
-checked on the camera itself.
+Fidelity notes (the camera constrains these, the mock honours them):
+  * GEN_Label has exactly one font id and one colour on this body, so every
+    label is drawn in the same size and the same colour. Hierarchy comes
+    from the background plates, the orange bar and the position - never from
+    a different size or colour. See docs/03-ui-spec.md, section four.
+  * The mock approximates the alpha blending and the font metrics; both
+    still have to be confirmed on the body itself.
 
 Usage:
     python tools/render_ui_mock.py [background.png] [-o outdir]
@@ -84,6 +88,24 @@ def read_looks(package: Path) -> list:
     return looks
 
 
+def make_bright_frame(path: Path) -> Path:
+    """Synthetic bright scene, so the translucency of the rail can be judged
+    against something lighter than the grey test pattern."""
+    from PIL import Image
+    img = Image.new("RGB", (640, 480))
+    px = img.load()
+    for y in range(480):
+        t = y / 479.0
+        for x in range(640):
+            u = x / 639.0
+            r = int(255 * (0.35 + 0.55 * t))
+            g = int(255 * (0.62 - 0.18 * t + 0.10 * u))
+            b = int(255 * (0.95 - 0.55 * t))
+            px[x, y] = (min(r, 255), min(g, 255), min(b, 255))
+    img.save(path)
+    return path
+
+
 def main() -> int:
     args = [a for a in sys.argv[1:] if not a.startswith("-")]
     outdir = ROOT / "build" / "ui-mock"
@@ -114,8 +136,9 @@ def main() -> int:
             break
     if font_path is None:
         raise SystemExit("no CJK font found")
-    F = lambda size: ImageFont.truetype(font_path, size)
-    f_title, f_body, f_small = F(21), F(20), F(16)
+    # One font id on the body -> one size for every label.
+    F = ImageFont.truetype(font_path, 20)
+    f_small = ImageFont.truetype(font_path, 16)   # annotation only
 
     def blend(base, box, rgba):
         """Alpha-blend a solid colour into a box, keeping the translucency."""
@@ -135,11 +158,11 @@ def main() -> int:
         ImageDraw.Draw(layer).text(xy, txt, font=font, fill=rgba)
         base.alpha_composite(layer)
 
-    WHITE = (255, 255, 255, 255)
-    DIM = (255, 255, 255, 190)
+    LABEL = (255, 255, 255, 255)   # the single label colour of this body
 
-    def render(page=0, sel=1, strength=10, look_on=True, name="mock", annotate=False):
-        img = Image.open(bg_path).convert("RGB")
+    def render(page=0, sel=1, last=1, strength=10, look_on=True, name="mock",
+               annotate=False, background=None):
+        img = Image.open(background or bg_path).convert("RGB")
         if img.size != (640, 480):
             img = img.resize((640, 480))
         img = img.convert("RGBA")
@@ -148,7 +171,6 @@ def main() -> int:
         INNER_X0, INNER_X1 = d["INNER_X0"], d["INNER_X1"]
         rows = d["LOOK_ROWS"]
         top = page * rows
-        accent = pal["ACCENT"][:3] + (255,)
 
         # rail (translucent dark glass) + 1 px left edge
         blend(img, (RAIL_X0, 0, RAIL_X1, 480), pal["RAIL"])
@@ -157,21 +179,22 @@ def main() -> int:
             blend(img, (INNER_X0, d[dy], INNER_X1, d[dy] + 1), pal["DIV"])
 
         # header + close
-        text(img, (INNER_X0, d["TITLE_Y0"] + 1), "LOOK 滤镜", f_title, WHITE)
+        text(img, (INNER_X0, d["TITLE_Y0"] + 1), "LOOK 滤镜", F, LABEL)
         blend(img, (d["CLOSE_X0"], d["CLOSE_Y0"], d["CLOSE_X1"], d["CLOSE_Y1"]), pal["BTN"])
-        text(img, (d["CLOSE_X0"] + 10, d["CLOSE_Y0"] + 2), "收起", f_body, WHITE)
+        text(img, (d["CLOSE_X0"] + 10, d["CLOSE_Y0"] + 2), "收起", F, LABEL)
 
-        # current selection line
-        if look_on and sel > 0:
-            cur = f"{sel:02d} · {looks[sel - 1][1]}"
+        # current line: the last pick stays visible even when LOOK is off
+        selected_index = sel if sel > 0 else last
+        if selected_index > 0:
+            cur = f"{selected_index:02d} · {looks[selected_index - 1][1]}"
         else:
             cur = "LOOK 已关闭"
-        text(img, (INNER_X0, d["CUR_Y0"] + 2), cur, f_title, accent if look_on and sel > 0 else WHITE)
+        text(img, (INNER_X0, d["CUR_Y0"] + 2), cur, F, LABEL)
 
-        # list: selection background + orange accent bar follow the pick
+        # list: selection plate + orange bar follow the pick
         sel_row = -1
-        if sel > 0 and top <= sel - 1 < top + rows:
-            sel_row = sel - 1 - top
+        if selected_index > 0 and top <= selected_index - 1 < top + rows:
+            sel_row = selected_index - 1 - top
         for row in range(rows):
             index = top + row
             y = d["LIST_Y0"] + row * d["ROW_STEP"]
@@ -181,21 +204,21 @@ def main() -> int:
                 blend(img, (d["ROW_X0"], y, d["ROW_X1"], y + d["ROW_H"]), pal["ROW_SEL"])
                 blend(img, (d["ROW_X0"], y, d["ROW_X0"] + d["ACCENT_W"], y + d["ROW_H"]),
                       pal["ACCENT"])
-            text(img, (d["ROW_TEXT_X"], y + 4), looks[index][1], f_body, WHITE)
+            text(img, (d["ROW_TEXT_X"], y + 4), looks[index][1], F, LABEL)
 
         # paging
         blend(img, (RAIL_X0, d["PREV_Y0"], RAIL_X1, d["PREV_Y1"]), pal["BTN"])
-        text(img, (INNER_X0, d["PREV_Y0"] + 2), "上一页", f_body, WHITE)
+        text(img, (INNER_X0, d["PREV_Y0"] + 2), "上一页", F, LABEL)
         blend(img, (RAIL_X0, d["NEXT_Y0"], RAIL_X1, d["NEXT_Y1"]), pal["BTN"])
-        text(img, (INNER_X0, d["NEXT_Y0"] + 2), "下一页", f_body, WHITE)
+        text(img, (INNER_X0, d["NEXT_Y0"] + 2), "下一页", F, LABEL)
 
         # strength: label, value, minus/plus, 10 segments
-        text(img, (INNER_X0, d["STR_LBL_Y0"]), "强度", f_body, WHITE)
-        text(img, (INNER_X1 - 56, d["STR_LBL_Y0"]), f"{strength * 10}%", f_body, accent)
+        text(img, (INNER_X0, d["STR_LBL_Y0"]), "强度", F, LABEL)
+        text(img, (INNER_X1 - 56, d["STR_LBL_Y0"]), f"{strength * 10}%", F, LABEL)
         blend(img, (400, d["TRACK_Y0"] + 2, 432, d["TRACK_Y0"] + 24), pal["BTN"])
-        text(img, (410, d["TRACK_Y0"] + 1), "-", f_body, WHITE)
+        text(img, (410, d["TRACK_Y0"] + 1), "-", F, LABEL)
         blend(img, (588, d["TRACK_Y0"] + 2, 620, d["TRACK_Y0"] + 24), pal["BTN"])
-        text(img, (598, d["TRACK_Y0"] + 1), "+", f_body, WHITE)
+        text(img, (598, d["TRACK_Y0"] + 1), "+", F, LABEL)
         seg_w = (d["TRACK_X1"] - d["TRACK_X0"]) // d["TRACK_SEGS"]
         for i in range(d["TRACK_SEGS"]):
             x = d["TRACK_X0"] + i * seg_w
@@ -206,8 +229,8 @@ def main() -> int:
         blend(img, (RAIL_X0, d["TOGGLE_Y0"], RAIL_X1, d["TOGGLE_Y1"]),
               pal["TOGGLE_ON"] if look_on else pal["TOGGLE_OFF"])
         text(img, (INNER_X0, d["TOGGLE_Y0"] + 4), "LOOK 开" if look_on else "LOOK 关",
-             f_title, accent if look_on else WHITE)
-        text(img, (INNER_X0, d["HINT_Y0"]), "长按 MENU 收起", f_small, DIM)
+             F, LABEL)
+        text(img, (INNER_X0, d["HINT_Y0"]), "长按 MENU 收起", F, LABEL)
 
         if annotate:
             draw = ImageDraw.Draw(img)
@@ -238,13 +261,17 @@ def main() -> int:
         print(out)
         return out
 
-    render(page=0, sel=1, strength=10, look_on=True, name="01-open-100")
-    render(page=0, sel=1, strength=5, look_on=True, name="02-strength-50")
-    render(page=0, sel=1, strength=1, look_on=True, name="03-strength-10")
-    render(page=1, sel=13, strength=10, look_on=True, name="04-page2")
-    render(page=2, sel=18, strength=10, look_on=True, name="05-page3")
-    render(page=0, sel=0, strength=10, look_on=False, name="06-look-off")
-    render(page=0, sel=4, strength=10, look_on=True, name="07-layout", annotate=True)
+    bright = make_bright_frame(outdir / "bg-bright.png")
+
+    render(page=0, sel=1, last=1, strength=10, look_on=True, name="01-open-100")
+    render(page=0, sel=1, last=1, strength=5, look_on=True, name="02-strength-50")
+    render(page=0, sel=1, last=1, strength=1, look_on=True, name="03-strength-10")
+    render(page=1, sel=12, last=12, strength=10, look_on=True, name="04-page2")
+    render(page=2, sel=13, last=13, strength=10, look_on=True, name="05-page3")
+    render(page=0, sel=0, last=1, strength=10, look_on=False, name="06-look-off")
+    render(page=0, sel=4, last=4, strength=10, look_on=True, name="07-layout", annotate=True)
+    render(page=0, sel=1, last=1, strength=10, look_on=True, name="08-bright-scene",
+           background=bright)
     return 0
 
 
