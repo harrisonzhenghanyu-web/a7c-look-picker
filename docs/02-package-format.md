@@ -37,6 +37,20 @@
 | --- | --- |
 | len-4 | file_crc32，IEEE CRC32 over 整个文件（除最后 4 字节） |
 
+> ⚠️ **file_crc32 是"布局封条"，不是内容指纹。** 每条记录尾部都带自己的 CRC32 字段，
+> 而"把消息自己的 CRC 追加在消息后面"会让消息在运行中的 CRC 里自相抵消，
+> 于是文件级 CRC 只剩头部的贡献：**同一档数的包，文件 CRC 必然相同**
+> （12 档一律 `0xf53dfec8`，18 档一律 `0x5c6715ff`，与曲线无关）。
+> 实测与原理见 [`docs/05-upstream-looks.md`](05-upstream-looks.md) 第六节。
+>
+> 所以**目录身份用内容指纹**：
+>
+> ```
+> fingerprint = CRC32( 文件头 20 B || 每条记录的载荷 2152 B（不含记录自身 CRC 字段) )
+> ```
+>
+> 主机与机身算同一份源码（`src/pkg_digest.h`），单测见 `tests/test_pkg_digest.c`。
+
 ### 和内核包（2048 B）的换算
 
 包记录与内核包的**填充位位置不同**，必须逐字段搬，不能整段 memcpy：
@@ -55,9 +69,18 @@
 
 ### v2 / coef24 的包
 
-上游后来把默认包换成 `default-18-film`，记录长度变成 2204（尾部多 48 字节 `coef24`），
-**v1 内核不收**（内核会回 `-93`）。V3 第一阶段只认 2156 的记录，
+上游从 v0.3.0 起把默认包换成 `default-18-film`，记录长度变成 2204（尾部多 48 字节
+`coef24`），**v1 内核不收**（内核会回 `-93`）。V3 只认 2156 的记录，
 `tools/v3_package.py` 遇到 2204 会明确报错而不是悄悄降级。
+
+**要收上游 v2 包，必须先转换**：
+
+```bash
+python tools/v3_package.py from-v2 <上游 .bin> packages/upstream/<名字>.bin
+```
+
+转换规则（两条分支都有上游自己的数据逐字节背书）、验证数据与已知损失
+（丢掉两组动态色度修正）见 [`docs/05-upstream-looks.md`](05-upstream-looks.md)。
 
 ## 二、清单（装载器 → 浮层）
 
@@ -77,6 +100,10 @@ ZV3 1 <count> <digest8>
 
 行里的 `<index>` 是 0 起始的槽下标，`id` 与 `name` 来自包记录。
 浮层按这个顺序显示，档名**不再编译进 .so**。
+
+`<digest8>` 是**内容指纹**（8 位十六进制），不是文件 CRC —— 见上文"布局封条"。
+主机侧用 `python tools/v3_package.py manifest <包>` 打印的就是这一行，
+机身写出的必须与它逐字一致。
 
 ## 三、机身文件布局
 
@@ -144,4 +171,11 @@ python tools/v3_package.py from-elf <zvc_all_sel1.default-18.elf> out.bin \
 
 # 把上游 ZVLOOK01 v1 包重新包装（改档名等）
 python tools/v3_package.py from-bundle <upstream>.bin out.bin
+
+# 把上游 ZVLOOK01 v2（24 项色度）包转成本机 v1 内核认的格式
+python tools/v3_package.py from-v2 <upstream-v2>.bin packages/upstream/<名字>.bin
+
+# 列出可装的包 / 指定装哪个包
+python tools/deploy_v3.py --list
+python tools/deploy_v3.py --package packages/upstream/fuji-complete-12.bin
 ```

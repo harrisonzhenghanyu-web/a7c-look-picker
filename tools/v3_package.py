@@ -26,6 +26,11 @@ can be produced on the host and consumed by the on-camera runtime loader.
   file trailer (4 B)
       file_crc32 = IEEE CRC32 over everything before it
 
+The file CRC is a layout seal, not a content digest: every record ends with
+its own CRC32 and that cancels the record out of the running CRC, so the
+file CRC only depends on the header (all 12-look v1 packs share 0xf53dfec8,
+all 18-look v1 packs share 0x5c6715ff).  Use pkg_fingerprint() for identity.
+
 The kernel packet (2048 B) is the same payload with a different header and a
 different pad position, so the two are converted field by field:
 
@@ -42,7 +47,12 @@ Subcommands:
   inspect    <pkg>                    validate and print a package
   from-elf   <zvc_all_sel1.elf> <out> extract the embedded packets into a package
   from-bundle <upstream.bin> <out>    re-wrap an upstream ZVLOOK01 v1 bundle
+  from-v2     <upstream.bin> <out>    convert an upstream coef24 (v2) bundle to v1
   manifest   <pkg>                    print the manifest the camera loader writes
+
+The upstream moved to a 24-coefficient layout (record 2204 B, "v2") in
+v0.3.0. The v1 kernel only understands the 8-coefficient record (2156 B), so
+those bundles have to be converted first: see v2_record_to_v1().
 """
 from __future__ import annotations
 
@@ -57,6 +67,10 @@ VERSION = 1
 HDR_SIZE = 20
 REC_SIZE = 2156
 REC_V2_SIZE = 2204
+# The upstream encodes the static chroma of a 24-coefficient look as
+# base = effective - REFERENCE_T, so the inverse is effective = base + T.
+# T is the upstream's own archived reference offset.
+REFERENCE_T = (-32, -32, -32, -32, 128, 128, 128, 128)
 TRAILER = 4
 MAX_SLOTS = 18
 GRID_MASK = 0x007F7F7F
@@ -69,6 +83,38 @@ class PkgError(Exception):
 
 def _rec_crc(rec: bytes) -> int:
     return zlib.crc32(rec[: REC_SIZE - 4]) & 0xFFFFFFFF
+
+
+def _crc32_update(crc: int, data: bytes) -> int:
+    """Raw CRC-32 register update, same convention as src/pkg_digest.h."""
+    for byte in data:
+        crc ^= byte
+        for _ in range(8):
+            crc = (crc >> 1) ^ (0xEDB88320 if crc & 1 else 0)
+    return crc & 0xFFFFFFFF
+
+
+def pkg_fingerprint(data: bytes) -> int:
+    """Content fingerprint of a v1 package.
+
+    The file CRC32 stored in the trailer is a layout seal, not a content
+    digest: every record ends with its own CRC32 field, and appending the
+    CRC of a message to that message cancels the message out of the running
+    CRC.  The file CRC therefore only depends on the header, and two packs
+    with the same number of looks always share it even when every curve
+    differs.  The fingerprint hashes the header plus every record payload
+    instead, so it changes whenever the looks change.  The camera loader
+    computes the same value from the same header (src/pkg_digest.h) and uses
+    it as the identity of the loaded catalogue.
+    """
+    version, count, rec_size = struct.unpack_from("<III", data, 8)
+    if rec_size != REC_SIZE or not 1 <= count <= MAX_SLOTS:
+        raise PkgError("not a v1 package")
+    raw = _crc32_update(0xFFFFFFFF, data[:HDR_SIZE])
+    for i in range(count):
+        off = HDR_SIZE + i * REC_SIZE
+        raw = _crc32_update(raw, data[off:off + REC_SIZE - 4])
+    return raw ^ 0xFFFFFFFF
 
 
 def record_to_packet(rec: bytes, slot_idx: int, grid_enabled: bool) -> bytes:
@@ -173,7 +219,8 @@ def parse_pkg(data: bytes):
             "grid_enabled": bool(struct.unpack_from("<I", rec, 100)[0]),
         })
     return {"version": version, "count": count, "rec_size": rec_size,
-            "digest": calc, "records": records}
+            "digest": calc, "fingerprint": pkg_fingerprint(data),
+            "records": records}
 
 
 def build_pkg(records: list[bytes]) -> bytes:
@@ -233,11 +280,90 @@ def read_names(path: str) -> dict:
     return out
 
 
+def parse_v2_bundle(data: bytes):
+    """Parse an upstream coef24 (v2) bundle.
+
+    The v2 layout is the v1 layout plus a 48-byte tail per record holding 24
+    chroma coefficients (8 static plus two dynamic corrections). The v1
+    kernel only understands the 8-coefficient slot, so a v2 bundle has to be
+    converted before it can be loaded.
+    """
+    if len(data) < HDR_SIZE + REC_V2_SIZE + TRAILER:
+        raise PkgError(f"file too short ({len(data)} B)")
+    if data[:8] != MAGIC:
+        raise PkgError(f"bad magic {data[:8]!r}")
+    version, count, rec_size = struct.unpack_from("<III", data, 8)
+    if version != 2:
+        raise PkgError(f"expected a v2 bundle, got version {version}")
+    if not 1 <= count <= MAX_SLOTS:
+        raise PkgError(f"count {count} out of range 1..{MAX_SLOTS}")
+    if rec_size != REC_V2_SIZE:
+        raise PkgError(f"unexpected record size {rec_size}")
+    want = HDR_SIZE + count * rec_size + TRAILER
+    if len(data) != want:
+        raise PkgError(f"size mismatch: file {len(data)} B, expected {want} B")
+    stored, = struct.unpack_from("<I", data, len(data) - 4)
+    calc = zlib.crc32(data[: len(data) - 4]) & 0xFFFFFFFF
+    if stored != calc:
+        raise PkgError(f"file CRC32 mismatch: stored {stored:#010x}, calc {calc:#010x}")
+    records = []
+    for i in range(count):
+        off = HDR_SIZE + i * rec_size
+        rec = data[off: off + rec_size]
+        stored_rec, = struct.unpack_from("<I", rec, REC_V2_SIZE - 4)
+        calc_rec = zlib.crc32(rec[: REC_V2_SIZE - 4]) & 0xFFFFFFFF
+        if stored_rec != calc_rec:
+            raise PkgError(f"slot {i + 1}: record CRC32 mismatch "
+                           f"(stored {stored_rec:#010x}, calc {calc_rec:#010x})")
+        records.append(rec)
+    return {"count": count, "records": records, "digest": calc}
+
+
+def v2_record_to_v1(rec: bytes):
+    """Convert one 2204-byte v2 record into a 2156-byte v1 record.
+
+    The static chroma comes from the record's own legacy coefficient field
+    when the upstream still filled it in (the built-in looks of the default
+    packs); otherwise it is recovered from the 24-coefficient base with the
+    upstream's own encoding. The two dynamic corrections are dropped: they
+    need the coef24 kernel, and the v1 kernel has nowhere to put them.
+
+    Returns (record, how, dropped_delta) where how says where the static
+    coefficients came from and dropped_delta is the largest dynamic
+    correction that was left out.
+    """
+    if len(rec) != REC_V2_SIZE:
+        raise PkgError("not a v2 record")
+    ident = rec[0:32]
+    name = rec[32:96]
+    revision, flags = struct.unpack_from("<II", rec, 96)
+    adjust = rec[104:112]          # contrast..strength10 + 2 pad bytes
+    matrix = rec[112:130]
+    legacy = struct.unpack_from("<8h", rec, 132)
+    gamma = rec[148:532]
+    grid = rec[532:2152]
+    base24 = struct.unpack_from("<24h", rec, 2152)
+    if any(legacy):
+        coef, how = legacy, "legacy"
+    else:
+        coef = tuple(base24[i] + REFERENCE_T[i] for i in range(8))
+        how = "base24+T"
+    body = (ident + name + struct.pack("<II", revision, flags & 1) + adjust
+            + matrix + b"\0\0" + struct.pack("<8h", *coef) + gamma + grid)
+    if len(body) != REC_SIZE - 4:
+        raise PkgError("converted record has the wrong length")
+    out = body + struct.pack("<I", _rec_crc(body))
+    _check_ranges(out, "converted record")
+    dropped = max((abs(v) for v in base24[8:]), default=0)
+    return out, how, dropped
+
+
 def cmd_inspect(args) -> int:
     data = Path(args.pkg).read_bytes()
     info = parse_pkg(data)
     print(f"ZVLOOK01 v{info['version']} count={info['count']} "
-          f"rec_size={info['rec_size']} file_crc32=0x{info['digest']:08x}")
+          f"rec_size={info['rec_size']} file_crc32=0x{info['digest']:08x} "
+          f"fingerprint=0x{info['fingerprint']:08x}")
     for rec in info["records"]:
         print(f"  {rec['slot']:2d}  id={rec['id']:<18} grid={int(rec['grid_enabled'])} "
               f"name={rec['name']}")
@@ -274,10 +400,30 @@ def cmd_from_bundle(args) -> int:
     return 0
 
 
+def cmd_from_v2(args) -> int:
+    data = Path(args.bundle).read_bytes()
+    info = parse_v2_bundle(data)
+    records = []
+    print(f"source: {args.bundle} (v2 coef24, {info['count']} looks)")
+    for i, rec in enumerate(info["records"]):
+        out, how, dropped = v2_record_to_v1(rec)
+        ident = out[0:32].split(b"\0", 1)[0].decode("utf-8")
+        name = out[32:96].split(b"\0", 1)[0].decode("utf-8")
+        print(f"  {i + 1:2d}  {ident:<24} {name:<24} coef={how:<9} "
+              f"dropped dynamic max|d|={dropped}")
+        records.append(out)
+    pkg = build_pkg(records)
+    Path(args.out).write_bytes(pkg)
+    print(f"{args.out}: {len(pkg)} B, {len(records)} looks, "
+          f"file_crc32=0x{zlib.crc32(pkg[:-4]) & 0xFFFFFFFF:08x} "
+          f"fingerprint=0x{pkg_fingerprint(pkg):08x}")
+    return 0
+
+
 def cmd_manifest(args) -> int:
     data = Path(args.pkg).read_bytes()
     info = parse_pkg(data)
-    print(f"ZV3 1 {info['count']} {info['digest']:08x}")
+    print(f"ZV3 1 {info['count']} {info['fingerprint']:08x}")
     for rec in info["records"]:
         print(f"{rec['slot'] - 1} {rec['id']} {rec['name']}")
     return 0
@@ -300,6 +446,10 @@ def main() -> int:
     p.add_argument("bundle")
     p.add_argument("out")
     p.set_defaults(func=cmd_from_bundle)
+    p = sub.add_parser("from-v2")
+    p.add_argument("bundle")
+    p.add_argument("out")
+    p.set_defaults(func=cmd_from_v2)
     args = ap.parse_args()
     try:
         return args.func(args)

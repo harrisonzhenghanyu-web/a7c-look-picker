@@ -40,6 +40,14 @@ V3 相对 V2 的三处改动：
 - **别用 `sscanf`**：它会拉进 `__isoc99_sscanf@GLIBC_2.7`，超过机身 libc 2.4 的门禁。
   自己写解析（`parse_dec` / `parse_hex`）。上游 guard 里有两处 sscanf（解析 maps），
   那是上游代码，闸门给它 `--max-glibc 2.11.2` 就过。
+- **包的文件级 CRC32 不是内容指纹，是"布局封条"**：每条记录尾部自带 CRC，
+  消息自己的 CRC 追加在消息后面会自相抵消，于是**同一档数的包文件 CRC 必然相同**
+  （12 档一律 `0xf53dfec8`，18 档一律 `0x5c6715ff`）。内核目录身份、`load.log`、
+  manifest 首行一律用**内容指纹**（`src/pkg_digest.h`，主机与机身同一份源码）。
+  别拿文件 CRC 当包身份。
+- **上游 v0.3.x 的包是 24 项动态色度（记录 2204 B），本机 v1 内核不收**。
+  用 `tools/v3_package.py from-v2` 转；转换规则与丢失的动态色度修正见
+  `docs/05-upstream-looks.md`。
 
 ## 三、内核协议（最容易搞错的部分）
 
@@ -71,6 +79,8 @@ cd D:\A7C项目开发\a7c-look-v3
 | --- | --- |
 | 编译全部产物 | `python src\build_v3.py` |
 | 检查滤镜包 | `python tools\v3_package.py inspect packages\default-18.bin` |
+| 上游 v2 包转 v1 | `python tools\v3_package.py from-v2 <上游包>.bin packages\upstream\<名字>.bin` |
+| 选包装机 | `python tools\deploy_v3.py --list` / `--package packages\upstream\fuji-complete-12.bin` |
 | 生成包（从 V2 ELF 提取） | `python tools\v3_package.py from-elf <elf> out.bin --names packages\names-default-18.tsv` |
 | 版式几何自检 | `python tools\check_layout.py` |
 | 状态机单测 | `gcc -std=c11 -Wall -Wextra -Werror -o /tmp/t tests/test_look_menu.c src/look_menu.c && /tmp/t`（WSL 里能跑） |
@@ -84,7 +94,7 @@ cd D:\A7C项目开发\a7c-look-v3
 ## 五、现在的状态
 
 **已完成（离线）**：目录拆分、装载器、浮层、强度、单开关、构建链、包工具、
-几何自检、58 项状态机单测、文档。
+几何自检、87 项状态机单测、10 项包指纹单测、6 套上游滤镜包移植、文档。
 
 **已在 QEMU 模拟器验证**（2026-12-05，详见 `docs/04-verified.md` 第二节）：
 v1 内核**接受** ZVLOOK01 包（`v3: loaded 0x00000012 looks`，load.log rc=0）、
@@ -99,8 +109,10 @@ manifest 三处写成且中文档名是合法 UTF-8、`FD_APPLY` 各档各强度
    尤其"强度是不是真按比例混合"和浮层的画面与触摸坐标。
 2. **SD 卡导入**：协议就位，缺读卡桥接（`libInfraFsys.so` ABI 要自己核验）。
 3. **转盘/方向键导航**、**字号层次**（`GEN_Label` 的颜色是资源 id，只有一档）。
-4. **多包并存**：现在 `active` 指一个包；想做多包热切换需要内核的 hot-bank 分支
-   （`ZVC_CATALOG_HOT_*`），v1 内核没验证过。
+4. **多包并存/热切换**：现在 `active` 指一个包，换包靠冷启动（内核目录提交后即被封）。
+   想做热切换需要内核的 hot-bank 分支（`ZVC_CATALOG_HOT_*`），v1 内核没验证过。
+5. **上游包的授权归属**：6 套派生 `.bin` 目前**未入库**，等用户决定是否入库与如何标注
+   （上游代码 GPL-3.0，数据另有条款，详见 `packages/upstream/README.md`）。
 
 ## 六、已知坑速查
 

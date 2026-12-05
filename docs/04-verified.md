@@ -11,7 +11,9 @@
 | 浮层编译 | `python src/build_v3.py` | 编译零警告（`-Werror`）；GLIBC 需求仅 2.4 / 2.7（闸门 ≤ 2.11.2） |
 | payload 内容 | `strings build/payload.bin` | 含 `/tmp_bt/a7c-look-v3.so` 与 `a7c_look_attach_v1` |
 | 装载器 ELF | `readelf -h/-l` | ARM EXEC，入口 0x10d30，**无 INTERP**（静态、无 libc），双 LOAD 段 |
-| 交互规则 | `tests/test_look_menu.c`（WSL gcc 主机单测） | **58 项检查全过**：命中判定、唯一开关、强度边界与按档记忆、翻页边界、长按开合 |
+| 交互规则 | `tests/test_look_menu.c`（WSL gcc 主机单测） | **87 项检查全过**：命中判定、唯一开关、强度边界与按档记忆、翻页边界、长按开合、6/10/12/14/18 档时的翻页与末档可达 |
+| 包指纹 | `tests/test_pkg_digest.c`（WSL gcc 主机单测）+ `src/pkg_digest.h` | **10 项检查全过**：CRC-32 标准向量、文件 CRC 是布局封条（12/18 档常量）、同头不同内容 → 指纹不同；主机 C 与 Python 工具算出同一个指纹（`default-18.bin` = `cf68f2d0`） |
+| 上游包移植 | `tools/v3_package.py from-v2` + 与上游旧包/本机旧包逐字节比对 | 6 套上游包转换完成；富士包与上游 v0.2.2 **12/12 逐字节相同**；内置档 FL/PT/ST 与真机验证过的包**逐字节相同**（详见 `docs/05-upstream-looks.md`） |
 | 版式几何 | `tools/check_layout.py` | 列表 / 翻页 / 强度 / 开关各带互不重叠，全部在 480 px 内 |
 | **浮点 ABI** | 机身 `libc-2.11.2.so` 的 `readelf -h` | `Flags: 0x5000002` = 带 `EF_ARM_ABI_FLOAT_SOFT` → 相机侧代码必须 **softfp**（不是 hard-float） |
 | ABI 门禁 | 实验室 `tools/verify_elf_abi.py` | 浮层 `--mode shared` **PASS**（softfp、GLIBC ≤ 2.4、无 NEON、无 RWX）；装载器 `--mode exec` **PASS**；注入器 `--mode exec --max-glibc 2.11.2` **PASS**（上游用了 `sscanf`） |
@@ -26,8 +28,8 @@
 | --- | --- | --- |
 | 文件传输 | base64 分块（450 B/块）经机身 ash shell 写入，机身 `busybox sha256sum` 回读 | 装载器与 38832 B 的包 **逐字节一致**（`9e70f5df…`） |
 | 内核加载 | `insmod /setting/zvc/zvc_fl4.ko` | `rc=0`，`/proc/modules` 出现 `zvc_fl4 488515 0 [permanent]` |
-| **v1 内核收不收这个包** | 运行 `zvc_v3_loader` | ✅ **`v3: loaded 0x00000012 looks`（18 档）**；`/setting/zvc/load.log` = `v3 pkg=/setting/zvc/default-18.bin count=18 digest=5c6715ff rc=0` |
-| 档名清单 | 读三处 manifest | `/setting/zvc/look-manifest.txt`、`/tmp_bt/manifest-v3.txt`、`/tmp_bt/a7c-v3/manifest.txt` 都写成，首行 `ZV3 1 18 5c6715ff` + 18 行档位；中文字段是合法 UTF-8（`e6a087e58786` = 标定） |
+| **v1 内核收不收这个包** | 运行 `zvc_v3_loader` | ✅ **`v3: loaded 0x00000012 looks`（18 档）**；当时的 `/setting/zvc/load.log` = `v3 pkg=/setting/zvc/default-18.bin count=18 digest=5c6715ff rc=0`（**历史行**：那时 `digest` 填的是文件 CRC，语义已改，见第六节与 `docs/05-upstream-looks.md`） |
+| 档名清单 | 读三处 manifest | `/setting/zvc/look-manifest.txt`、`/tmp_bt/manifest-v3.txt`、`/tmp_bt/a7c-v3/manifest.txt` 都写成，首行 `ZV3 1 18 5c6715ff` + 18 行档位（**历史行**，首行第 4 栏现在是内容指纹）；中文字段是合法 UTF-8（`e6a087e58786` = 标定） |
 | FD_APPLY 调用 | `zvc_ctl apply <slot> <packed>` | slot 0/1/2 + 强度字 `0x0A04A529`(100%) / `0x0504A529`(50%) / `0x0104A529`(10%) 全部 `rc=0` |
 | 浮层注入载荷 | `a7c-look-guard.elf` check / install | 代码洞、hook、dlopen/dlsym 地址全部解析成功；install 后 `code_readback=1 hook_readback=1 state_readback=1`；状态块 `GLTM enabled=1 error=0` |
 | 注入器线程冻结 | guard 冻结 im.elf | 185 个线程全部 attach → SIGSTOP → detach 成功 |
@@ -104,12 +106,15 @@ V3 的三个方向里，**滤镜外置的协议**、**浮层结构**、**强度�
 2. 冷启动，读 `/setting/zvc/zvc-boot.log`：
    * 期望 `insmod` 无 `rc=`、`v3 loader rc=0`、`done`
    * 若 `v3 loader rc=5` → 内核目录被封（sealed），说明模块没重装或目录已存在
-3. 读 `/setting/zvc/load.log`，期望最后一行：
+3. 读 `/setting/zvc/load.log`，期望最后一行（`digest` = **内容指纹**，`fcrc` = 文件 CRC）：
    ```
-   v3 pkg=/setting/zvc/look-package.bin count=18 digest=5c6715ff rc=0
+   v3 pkg=/setting/zvc/look-package.bin count=18 digest=cf68f2d0 fcrc=5c6715ff rc=0
    ```
-   （模拟器上已得到同样的一行，见第二节）
-4. 读 `/setting/zvc/look-manifest.txt`，期望首行 `ZV3 1 18 5c6715ff` + 18 行档位
+   指纹必须与主机侧 `python tools/v3_package.py manifest packages/default-18.bin`
+   打印的一致。换包时用对应包的指纹（富士 12 档 = `64c61c47`，徕卡 12 档 = `45a168b9`，
+   柯达 14 档 = `6f29518d`，理光 6 档 = `2f9c4385`，索尼 10 档 = `588a57c6`，
+   default-18-film = `c58dd4af`）。
+4. 读 `/setting/zvc/look-manifest.txt`，期望首行 `ZV3 1 18 cf68f2d0` + 18 行档位
 5. 读 `/setting/zvc/look-package.bin`（或 `/tmp_bt/a7c-v3/manifest.txt`），确认与主机上的包一致
 
 > `rc` 含义：1 读不到包；2 版本不支持；3 数量越界；4 记录布局不是 2156（coef24 包）；
@@ -165,7 +170,17 @@ V3 的三个方向里，**滤镜外置的协议**、**浮层结构**、**强度�
 
 ## 六、想换滤镜怎么办
 
-1. 主机改包：`python tools/v3_package.py from-bundle <上游包>.bin packages/my.bin`
-   （上游包必须是 ZVLOOK01 **v1**；v2/coef24 的包这版内核不收）
-2. `python tools/deploy_v3.py`（或只把 `my.bin` 传到 `/setting/zvc/look-package.bin`）
-3. `/setting/zvc/active` 指向它；冷启动
+1. 主机选包：`python tools/deploy_v3.py --list` 列出全部可用包
+2. `python tools/deploy_v3.py --package packages/upstream/fuji-complete-12.bin`
+   （或只把包传到 `/setting/zvc/look-package.bin`）
+3. `/setting/zvc/active` 指向它；**拔电池 10 s 冷启动**（内核目录一提交就被封，
+   换包不是热切换）
+4. 起来后核对 `load.log` 的 `digest=` 与主机 `v3_package.py manifest` 一致
+
+上游 v2（24 项色度）包要先转成 v1：
+
+```bash
+python tools/v3_package.py from-v2 <上游包>.bin packages/upstream/<名字>.bin
+```
+
+转换规则与已知损失见 `docs/05-upstream-looks.md`。

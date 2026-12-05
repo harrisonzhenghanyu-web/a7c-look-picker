@@ -10,8 +10,13 @@ What it does, in one session:
     1. read /version.txt and refuse to touch anything that is not
        ILCE-7C FW 2.00 (39119_05.2021111501)
     2. write every V3 file into /setting/zvc
-    3. write /setting/zvc/active (the package the loader should load)
-    4. read everything back and compare md5
+    3. write the chosen look package to /setting/zvc/look-package.bin
+    4. write /setting/zvc/active (the package the loader should load)
+    5. read everything back and compare md5
+
+Which pack goes in is a choice: --list shows the available packs and
+--package picks one. The pack always lands on look-package.bin, so the boot
+script and the active pointer do not change when you switch.
 
 The camera drops the USB session when it ends, so everything happens in one
 go. After this: unplug USB, pull the battery for 10 s, power on, wait 30 s to
@@ -19,15 +24,17 @@ go. After this: unplug USB, pull the battery for 10 s, power on, wait 30 s to
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import os
 import sys
-import time
 from io import BytesIO
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import v3_package as vpkg  # noqa: E402
 
 HOST = os.environ.get(
     "A7C_TOOLKIT_HOST", r"C:\Users\z\a7c-work\zv-e10-toolkit-main\linux\host")
@@ -43,8 +50,10 @@ from pmca.commands.usb import senserShellCommand  # noqa: E402
 DEST = "/setting/zvc"
 VERSION = "39119_05.2021111501"
 ACTIVE = f"{DEST}/active"
+PACKAGE_REMOTE = f"{DEST}/look-package.bin"
+DEFAULT_PACKAGE = "packages/default-18.bin"
 
-FILES = [
+BASE_FILES = [
     ("vendor/zvc_fl4.ko", f"{DEST}/zvc_fl4.ko"),
     ("dist/zvc_v3_loader.elf", f"{DEST}/zvc_v3_loader"),
     ("dist/a7c-look-v3.so", f"{DEST}/a7c-look-v3.so"),
@@ -52,9 +61,34 @@ FILES = [
     ("dist/req-install.req", f"{DEST}/a7c-look-install.req"),
     ("dist/req-remove.req", f"{DEST}/a7c-look-remove.req"),
     ("dist/a7c-look-guard.elf", f"{DEST}/a7c-look-guard.elf"),
-    ("packages/default-18.bin", f"{DEST}/look-package.bin"),
     ("boot/zvc-boot-v3.sh", f"{DEST}/zvc-boot.sh"),
 ]
+
+SELECTED = DEFAULT_PACKAGE
+
+
+def files_for(package: str):
+    """Every file of one deployment.
+
+    The package always lands on look-package.bin, whatever pack is chosen, so
+    the boot script and the active pointer stay the same.
+    """
+    return BASE_FILES + [(package, PACKAGE_REMOTE)]
+
+
+def list_packages() -> int:
+    print("可用的滤镜包（用 --package 选一个）：")
+    for path in sorted((ROOT / "packages").rglob("*.bin")):
+        rel = path.relative_to(ROOT).as_posix()
+        try:
+            info = vpkg.parse_pkg(path.read_bytes())
+        except Exception as exc:  # noqa: BLE001
+            print(f"  {rel:<40} 无法解析: {exc}")
+            continue
+        print(f"  {rel:<40} {info['count']:2d} 档  "
+              f"file_crc=0x{info['digest']:08x}  "
+              f"fingerprint=0x{info['fingerprint']:08x}")
+    return 0
 
 
 def md5(data: bytes) -> str:
@@ -75,7 +109,7 @@ def complete(camera) -> None:
         return
 
     ok = True
-    for src, dst in FILES:
+    for src, dst in files_for(SELECTED):
         local = ROOT / src
         if not local.exists():
             print("MISSING local file:", src)
@@ -101,9 +135,8 @@ def complete(camera) -> None:
         if not same:
             ok = False
 
-    package = f"{DEST}/look-package.bin"
     try:
-        camera.writeFile(ACTIVE, (package + "\n").encode("utf-8"))
+        camera.writeFile(ACTIVE, (PACKAGE_REMOTE + "\n").encode("utf-8"))
         buf = BytesIO()
         camera.readFile(ACTIVE, buf)
         print("  active ->", buf.getvalue().decode("utf-8", "replace").strip())
@@ -114,9 +147,32 @@ def complete(camera) -> None:
     print("RESULT:", "all files written and verified" if ok else "PROBLEMS, see above")
     print("Next: unplug USB, pull the battery for 10 s, power on, wait 30 s to")
     print("1 min, half press the shutter, tap the screen, hold MENU for 2 s.")
+    print("The kernel seals the catalogue at boot: swapping the pack needs a")
+    print("cold boot, not a reboot.")
 
 
 def main() -> int:
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--package", default=DEFAULT_PACKAGE,
+                    help="look package to deploy (default: %(default)s)")
+    ap.add_argument("--list", action="store_true",
+                    help="list the available look packages and exit")
+    args = ap.parse_args()
+
+    if args.list:
+        return list_packages()
+
+    global SELECTED
+    SELECTED = args.package
+    pkg = ROOT / SELECTED
+    if not pkg.exists():
+        print("package not found:", pkg)
+        return 2
+    data = pkg.read_bytes()
+    info = vpkg.parse_pkg(data)
+    print(f"package: {SELECTED}  looks={info['count']}  "
+          f"file_crc=0x{info['digest']:08x}  fingerprint=0x{info['fingerprint']:08x}")
     print("opening service session (no terminal enable)")
     senserShellCommand(driverName="libusb", complete=complete)
     return 0

@@ -250,6 +250,32 @@ int main(void) {
     CHECK(m.sel == 3, "slot 3 of a 3-look package");
     CHECK(look_v3_row_at(0, 3, PANEL_X, row_y(3)) == -1, "no fourth row");
 
+    /* --- the upstream pack sizes --------------------------------------- */
+    {
+        static const int sizes[] = {6, 10, 12, 14, 18};
+        unsigned i;
+        for (i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
+            int n = sizes[i];
+            int pages = (n + LOOK_ROWS - 1) / LOOK_ROWS;
+            int last_page = (n - 1) / LOOK_ROWS;
+            int last_row = (n - 1) % LOOK_ROWS;
+            look_v3_init(&m, n);
+            m.visible = 1;
+            look_v3_touch(&m, 0, 0, 0);
+            CHECK(look_v3_page_count(&m) == pages, "%d looks need %d pages", n, pages);
+            m.page = last_page;
+            tap(&m, PANEL_X, row_y(last_row));
+            CHECK(m.sel == n, "%d looks: the last slot can be picked, got %d", n, m.sel);
+            tap(&m, PANEL_X, NEXT_Y0 + 4);
+            CHECK(m.page == last_page, "%d looks: no page past the last one", n);
+            if (n % LOOK_ROWS) {
+                CHECK(look_v3_row_at(look_v3_page_top(&m), n, PANEL_X,
+                                     row_y(n % LOOK_ROWS)) == -1,
+                      "%d looks: no row past the last look", n);
+            }
+        }
+    }
+
     printf("%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }

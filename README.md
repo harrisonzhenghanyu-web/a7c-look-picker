@@ -72,19 +72,22 @@ V3 让它可调：
 src/         look_menu.h/.c  交互状态机（纯逻辑，可在主机上单测）
              look_ui.c       浮层（左侧玻璃栏、档位、浮在取景上的强度条）
              v3_loader.c     机内运行时装载器（外部包 → 内核目录）
+             pkg_digest.h    包指纹（主机与机身同一份源码）
              build_v3.py     构建全部产物
-tools/       v3_package.py   ZVLOOK01 包工具（检查 / 从 ELF 提取 / 打包）
+tools/       v3_package.py   ZVLOOK01 包工具（检查 / 从 ELF 提取 / 打包 / v2→v1 转换）
              check_layout.py 版式几何自检
-             deploy_v3.py    一个 FileControl 会话写完所有文件并回读校验
+             deploy_v3.py    一个 FileControl 会话写完所有文件并回读校验（--package 选包）
              deploy_tolerant.py 等  ← V2 沿用的装机工具
-tests/       test_look_menu.c 状态机主机单测（58 项）
+tests/       test_look_menu.c 状态机主机单测（87 项）
+             test_pkg_digest.c 包指纹主机单测（10 项）
 packages/    default-18.bin  从 V2 实机验证数据提取的 18 档包
              names-default-18.tsv
+             upstream/        上游 ZV-E10-Custom-LUT 的 6 套包（转换而来，见 packages/upstream/README.md）
 vendor/      zvc_fl4.ko      **V2 实机验证过的内核**（v1，14252 B）
              a7c-look-guard.elf  注入器（与 V2 逐字节相同）
 boot/        zvc-boot-v3.sh  开机链：装内核 → 装载包 → 换 loader
              hook/           开机钩子三件套（与 V2 相同）
-docs/        架构 / 包格式 / UI 规格 / 验证记录
+docs/        架构 / 包格式 / UI 规格 / 验证记录 / 上游滤镜移植
 ```
 
 ---
@@ -126,7 +129,7 @@ python tools/verify_elf_abi.py --mode exec --max-glibc 2.11.2 dist/a7c-look-guar
 | `a7c-look-v3.so` | 13464 | 浮层（softfp，GLIBC 需求 ≤ 2.4） |
 | `payload.bin` | 416 | RAM loader 桩，`dlopen("/tmp_bt/a7c-look-v3.so")` |
 | `a7c-look-guard.elf` | 17464 | 注入器（上游源码按 softfp 重编） |
-| `zvc_v3_loader.elf` | 5412 | **新增**：机内运行时装载器（无 libc、无解释器，softfp） |
+| `zvc_v3_loader.elf` | 5536 | **新增**：机内运行时装载器（无 libc、无解释器，softfp） |
 | `req-{check,install,remove}.req` | 448 | guard 请求 |
 
 ## 自检
@@ -136,6 +139,7 @@ python tools/v3_package.py inspect packages/default-18.bin   # 包结构 + CRC
 python tools/v3_package.py manifest packages/default-18.bin   # 装载器会写的清单
 python tools/check_layout.py                                  # 版式几何不重叠
 gcc -std=c11 -Wall -Wextra -Werror -o /tmp/t tests/test_look_menu.c src/look_menu.c && /tmp/t
+gcc -std=c11 -Wall -Wextra -Werror -o /tmp/d tests/test_pkg_digest.c && /tmp/d packages/default-18.bin
 ```
 
 ## 装机
@@ -161,7 +165,9 @@ python tools/deploy_v3.py     # 一个 FileControl 会话写完 + 回读校验
 | --- | --- |
 | 外部包 → 内核目录的装载链路 | ✅ 离线验证（协议逐条对照上游内核源码） |
 | 浮层 UI 代码 | ✅ 离线编译通过（GLIBC 闸门通过） |
-| 交互状态机 | ✅ 主机单测 58 项全过 |
+| 交互状态机 | ✅ 主机单测 87 项全过 |
+| 上游滤镜包移植 | ✅ 6 套上游包已转成 v1（富士包与上游旧包 12/12 逐字节相同） |
+| 包身份指纹 | ✅ 主机/机身同一份源码，单测 10 项全过 |
 | 版式几何 | ✅ 自检无重叠 |
 | 装载器 ELF 结构 | ✅ 静态 ARM EXEC，无解释器，双 LOAD 段 |
 | **真机：包能否被内核接受** | ⏳ **未验证**（第一优先级） |

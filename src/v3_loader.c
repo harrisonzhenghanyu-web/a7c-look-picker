@@ -14,7 +14,8 @@
  * Protocol (verified against the upstream module source):
  *   FD_CATALOG(0, count)          begin staging that many slots
  *   FD_LOAD(&packet, 2048)        one packet per slot, slot_idx = 0..count-1
- *   FD_CATALOG(digest, 0x100)     commit
+ *   FD_CATALOG(digest, 0x100)     commit (digest = content fingerprint,
+ *                                     not the file CRC: see pkg_digest.h)
  *   FD_APPLY(packed, sel)         select a slot (sel 0 = look off)
  *
  * Kernel packet layout (2048 B):
@@ -27,6 +28,8 @@
  *   [428:2048] grid1620 u32[405]
  */
 #include <stdint.h>
+
+#include "pkg_digest.h"
 
 #define FD_LOAD    0x7E5Cu
 #define FD_APPLY   0x7E5Du
@@ -41,10 +44,10 @@
 #define SYS_OPEN  5
 #define SYS_CLOSE 6
 
-#define REC_SIZE   2156u
-#define HDR_SIZE   20u
+#define REC_SIZE   ZVC_PKG_REC_SIZE
+#define HDR_SIZE   ZVC_PKG_HDR_SIZE
 #define PKT_SIZE   2048u
-#define MAX_SLOTS  18u
+#define MAX_SLOTS  ZVC_PKG_MAX_SLOTS
 #define MAX_FILE   (HDR_SIZE + MAX_SLOTS * REC_SIZE + 4u)
 
 #define ACTIVE_PATH "/setting/zvc/active"
@@ -92,15 +95,7 @@ void *memcpy(void *dst, const void *src, unsigned long n) {
 }
 
 static uint32_t crc32_buf(const uint8_t *p, uint32_t n) {
-    uint32_t crc = 0xffffffffu;
-    uint32_t i;
-    int b;
-    for (i = 0; i < n; i++) {
-        crc ^= p[i];
-        for (b = 0; b < 8; b++)
-            crc = (crc >> 1) ^ (0xedb88320u & (uint32_t)(-(int32_t)(crc & 1u)));
-    }
-    return ~crc;
+    return zvc_crc32_buf(p, n);
 }
 
 static uint32_t le32(const uint8_t *p) {
@@ -227,7 +222,7 @@ static int field(const uint8_t *rec, uint32_t off, uint32_t len, char *dst, int 
 /* --- package validation ------------------------------------------------ */
 
 static int validate(const uint8_t *buf, int size, uint32_t *count_out,
-                    uint32_t *digest_out) {
+                    uint32_t *file_crc_out, uint32_t *fingerprint_out) {
     if (size < (int)(HDR_SIZE + REC_SIZE + 4)) return 1;
     if (buf[0] != 0x5a || buf[1] != 0x56 || buf[2] != 0x4c || buf[3] != 0x4f ||
         buf[4] != 0x4f || buf[5] != 0x4b || buf[6] != 0x30 || buf[7] != 0x31) return 2;
@@ -270,7 +265,8 @@ static int validate(const uint8_t *buf, int size, uint32_t *count_out,
         }
     }
     *count_out = count;
-    *digest_out = calc;
+    *file_crc_out = calc;
+    *fingerprint_out = zvc_pkg_fingerprint(buf, count);
     return 0;
 }
 
@@ -313,7 +309,8 @@ static void write_manifest(uint32_t count, uint32_t digest, const uint8_t *buf) 
     write_file(MANIFEST_KEEP, manifest, mlen(manifest), 0);
 }
 
-static void log_result(const char *path, uint32_t count, uint32_t digest, int rc) {
+static void log_result(const char *path, uint32_t count, uint32_t digest,
+                     uint32_t file_crc, int rc) {
     logline[0] = 0;
     mcat(logline, (int)sizeof logline, "v3 pkg=");
     mcat(logline, (int)sizeof logline, path);
@@ -321,6 +318,8 @@ static void log_result(const char *path, uint32_t count, uint32_t digest, int rc
     mcat_int(logline, (int)sizeof logline, (long)count);
     mcat(logline, (int)sizeof logline, " digest=");
     mcat_hex8(logline, (int)sizeof logline, digest);
+    mcat(logline, (int)sizeof logline, " fcrc=");
+    mcat_hex8(logline, (int)sizeof logline, file_crc);
     mcat(logline, (int)sizeof logline, " rc=");
     mcat_int(logline, (int)sizeof logline, (long)rc);
     mcat(logline, (int)sizeof logline, "\n");
@@ -334,7 +333,7 @@ int v3_main(unsigned long *sp) {
     char **argv = (char **)(sp + 1);
     char path[256];
     int size, rc, i;
-    uint32_t count = 0, digest = 0;
+    uint32_t count = 0, digest = 0, file_crc = 0;
 
     if (argc > 1) {
         i = 0;
@@ -356,23 +355,23 @@ int v3_main(unsigned long *sp) {
     size = read_file(path, filebuf, (int)sizeof filebuf);
     if (size <= 0) {
         out_s("v3: cannot read package\n");
-        log_result(path, 0, 0, 1);
+        log_result(path, 0, 0, 0, 1);
         return 3;
     }
 
-    rc = validate(filebuf, size, &count, &digest);
+    rc = validate(filebuf, size, &count, &file_crc, &digest);
     if (rc) {
         out_s("v3: invalid package (code ");
         out_hex((uint32_t)rc);
         out_s(")\n");
-        log_result(path, 0, 0, (int)rc);
+        log_result(path, 0, 0, 0, (int)rc);
         return 4;
     }
 
     /* begin staging */
     if (sc6(SYS_WRITE, FD_CATALOG, 0, (long)count, 0, 0, 0)) {
         out_s("v3: catalog is sealed or busy; cold boot required\n");
-        log_result(path, count, digest, 5);
+        log_result(path, count, digest, file_crc, 5);
         return 5;
     }
     for (uint32_t s = 0; s < count; s++) {
@@ -380,13 +379,13 @@ int v3_main(unsigned long *sp) {
         if (sc6(SYS_WRITE, FD_LOAD, (long)packet, (long)PKT_SIZE, 0, 0, 0)) {
             out_s("v3: slot load failed\n");
             sc6(SYS_WRITE, FD_CATALOG, 0, (long)CAT_ABORT, 0, 0, 0);
-            log_result(path, count, digest, 6);
+            log_result(path, count, digest, file_crc, 6);
             return 6;
         }
     }
     if (sc6(SYS_WRITE, FD_CATALOG, (long)digest, (long)CAT_COMMIT, 0, 0, 0)) {
         out_s("v3: commit failed\n");
-        log_result(path, count, digest, 7);
+        log_result(path, count, digest, file_crc, 7);
         return 7;
     }
 
@@ -396,7 +395,7 @@ int v3_main(unsigned long *sp) {
         0, 0, 0, 0);
 
     write_manifest(count, digest, filebuf);
-    log_result(path, count, digest, 0);
+    log_result(path, count, digest, file_crc, 0);
     out_s("v3: loaded ");
     out_hex(count);
     out_s(" looks\n");
