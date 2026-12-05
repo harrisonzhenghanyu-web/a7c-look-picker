@@ -15,6 +15,7 @@
 | 包指纹 | `tests/test_pkg_digest.c`（WSL gcc 主机单测）+ `src/pkg_digest.h` | **10 项检查全过**：CRC-32 标准向量、文件 CRC 是布局封条（12/18 档常量）、同头不同内容 → 指纹不同；主机 C 与 Python 工具算出同一个指纹（`default-18.bin` = `cf68f2d0`） |
 | 上游包移植 | `tools/v3_package.py from-v2` + 与上游旧包/本机旧包逐字节比对 | 6 套上游包转换完成；富士包与上游 v0.2.2 **12/12 逐字节相同**；内置档 FL/PT/ST 与真机验证过的包**逐字节相同**（详见 `docs/05-upstream-looks.md`） |
 | 版式几何 | `tools/check_layout.py` | 列表 / 翻页 / 强度 / 开关各带互不重叠，全部在 480 px 内 |
+| **装载器本体（ARM 代码路径）** | qemu-arm 用户态跑装载器，内核 fd 用桩替代（见第二节之二） | ✅ 3 个包（18/12/12 档）全部 rc=0 并打印 `v3: loaded 0x0000000c looks`；写出的清单、内核槽位包、提交给内核的摘要**与主机工具逐字节相同** |
 | **浮点 ABI** | 机身 `libc-2.11.2.so` 的 `readelf -h` | `Flags: 0x5000002` = 带 `EF_ARM_ABI_FLOAT_SOFT` → 相机侧代码必须 **softfp**（不是 hard-float） |
 | ABI 门禁 | 实验室 `tools/verify_elf_abi.py` | 浮层 `--mode shared` **PASS**（softfp、GLIBC ≤ 2.4、无 NEON、无 RWX）；装载器 `--mode exec` **PASS**；注入器 `--mode exec --max-glibc 2.11.2` **PASS**（上游用了 `sscanf`） |
 
@@ -35,6 +36,31 @@
 | 注入器线程冻结 | guard 冻结 im.elf | 185 个线程全部 attach → SIGSTOP → detach 成功 |
 
 证据：`D:\A7C项目开发\a7c-emulator-lab\.lab\qemu\v3-emulator-20261205\`（LCD 抓屏、串口日志、manifest 十六进制）。
+
+### 二之二、qemu-arm 用户态回归（装载器本体，2026-12-05）
+
+全系统模拟器（`sony-a7c`）一次冷启动要好几分钟，而本轮要验的只是**装载器这一段
+ARM 代码**。于是用同一份源码、同一套编译参数（cortex-a5 / vfpv3-d16 / softfp /
+nostdlib / static）编一份**测试变体**，在 qemu-arm 用户态下把三个内核 fd 换成桩：
+
+| 通道 | 相机上的含义 | 测试桩 |
+| --- | --- | --- |
+| `FD_CATALOG` | 内核命令字（count 位）与摘要（buf 指针位），内核**不拷贝缓冲区** | 普通文件，命令字/摘要放缓冲区前 4 字节 |
+| `FD_LOAD` | 每档 2048 B 内核包 | 普通文件，逐档抓下来 |
+| `FD_APPLY` | 选档 + 调整字 | `/dev/null` |
+
+三处差异只影响桩的返回语义（相机内核成功返回 0，普通文件返回字节数），
+故测试变体把成功判定改成 `< 0`；**交付的 `dist/zvc_v3_loader.elf` 一字未改**。
+
+| 包 | 装载器输出 | 与主机比对 |
+| --- | --- | --- |
+| `default-18.bin`（18 档） | `v3: loaded 0x00000012 looks`，rc=0 | 清单 400 B、内核包 36864 B（18×2048）、提交摘要 `cf68f2d0` —— **逐字节相同** |
+| `upstream/fuji-complete-12.bin`（12 档） | `v3: loaded 0x0000000c looks`，rc=0 | 清单 299 B、内核包 24576 B、提交摘要 `64c61c47` —— **逐字节相同** |
+| `upstream/leica-looks-12.bin`（12 档） | `v3: loaded 0x0000000c looks`，rc=0 | 清单 499 B、内核包 24576 B、提交摘要 `45a168b9` —— **逐字节相同** |
+
+比对口径与主机工具一致：清单 = `tools/v3_package.py manifest <包>`，
+内核包 = `tools/v3_package.py` 的 `packets_from_pkg()`，
+提交摘要 = 包的内容指纹。
 
 ### 模拟器**答不了**的（仍然只能真机）
 
