@@ -84,13 +84,27 @@ int main(void) {
     CHECK(look_v3_row_at(6, 18, PANEL_X, row_y(0)) == 0,
           "the second page starts at index 6");
 
-    /* --- the first touch is swallowed (panel wake) --------------------- */
+    /* --- the panel takes presses only when it is armed ------------------ */
     look_v3_init(&m, 18);
     m.visible = 1;
     unsigned change = look_v3_touch(&m, 1, PANEL_X, row_y(1));
-    CHECK((change & LOOK_APPLIED) == 0, "the first press must not select");
+    CHECK((change & LOOK_APPLIED) == 0, "an unarmed panel must not select");
     CHECK(m.sel == 0, "still nothing selected");
-    look_v3_touch(&m, 0, PANEL_X, row_y(1));        /* release wakes the panel */
+    look_v3_arm(&m);
+    change = look_v3_touch(&m, 1, PANEL_X, row_y(1));
+    CHECK((change & LOOK_APPLIED) == 0, "the press alone does not select");
+    look_v3_touch(&m, 0, PANEL_X, row_y(1));        /* the release selects */
+    CHECK(m.sel == 2, "an armed panel selects on the release, got %d", m.sel);
+
+    /* A press without a position is the panel waking up: it must not
+     * select anything, but it must leave the panel awake. */
+    look_v3_init(&m, 18);
+    m.visible = 1;
+    change = look_v3_touch(&m, 1, LOOK_TOUCH_INVALID, LOOK_TOUCH_INVALID);
+    CHECK((change & LOOK_APPLIED) == 0, "a press without a position must not select");
+    CHECK(m.sel == 0, "still nothing selected");
+    tap(&m, PANEL_X, row_y(0));
+    CHECK(m.sel == 1, "the panel is awake after the wake-up press, got %d", m.sel);
 
     /* --- picking a look ------------------------------------------------ */
     change = tap(&m, PANEL_X, row_y(2));
@@ -213,6 +227,87 @@ int main(void) {
     CHECK(look_v3_strength(&m) == LOOK_STR_MAX - 1,
           "slot 1 keeps its own strength, got %d", look_v3_strength(&m));
 
+    /* --- the close button ---------------------------------------------- */
+    /* Its hit area has to cover the whole label, otherwise the right half
+     * of the two characters is a dead spot. */
+    look_v3_init(&m, 18);
+    m.visible = 1;
+    look_v3_arm(&m);
+    CHECK(CLOSE_TEXT_X >= CLOSE_X0, "the close label starts inside the button");
+    CHECK(CLOSE_TEXT_X + CLOSE_TEXT_W <= CLOSE_X1,
+          "the close label ends inside the button");
+    CHECK(CLOSE_X1 <= RAIL_X1, "the close button stays inside the panel");
+    change = tap(&m, CLOSE_TEXT_X + CLOSE_TEXT_W - 2, CLOSE_Y0 + 4);
+    CHECK((change & LOOK_CLOSED) != 0, "a tap on the close label must close it");
+    CHECK(m.visible == 0, "the picker is hidden");
+    /* the left half of the label has to work as well */
+    look_v3_init(&m, 18);
+    m.visible = 1;
+    look_v3_arm(&m);
+    change = tap(&m, CLOSE_TEXT_X + 2, CLOSE_Y0 + 4);
+    CHECK((change & LOOK_CLOSED) != 0, "the whole close label must be a target");
+
+    /* --- the taps the user really made on the body ---------------------- */
+    /* From the touch trace of the first real session (the copy in
+     * backup/touch-log-pre-v3.txt): 53 presses, and the close button and
+     * every strength control were missed. The user aimed at the plus
+     * button and hit 15 px past its edge, and at the close button 7 px
+     * below it. These exact coordinates must reach the control now. */
+    {
+        static const int close_taps[][2] = {
+            {165, 35}, {200, 35}, {203, 37}, {205, 35}, {210, 35},
+            {213, 35}, {213, 37}, {213, 39}, {215, 35}, {228, 35},
+            {243, 35}
+        };
+        static const int minus_taps[][2] = {{351, 439}, {358, 439}};
+        static const int plus_taps[][2] = {
+            {526, 435}, {526, 439}, {531, 434}, {531, 441}, {536, 432},
+            {539, 430}, {541, 441}, {551, 439}
+        };
+        static const int track_taps[][2] = {{494, 435}};
+        size_t i;
+
+        for (i = 0; i < sizeof close_taps / sizeof close_taps[0]; i++) {
+            look_v3_init(&m, 18);
+            m.visible = 1;
+            look_v3_arm(&m);
+            look_v3_touch(&m, 1, close_taps[i][0], close_taps[i][1]);
+            CHECK(m.zone == LZ_CLOSE,
+                  "tap %d,%d must reach the close button, zone %d",
+                  close_taps[i][0], close_taps[i][1], m.zone);
+            look_v3_touch(&m, 0, close_taps[i][0], close_taps[i][1]);
+            CHECK(m.visible == 0, "tap %d,%d must close the picker",
+                  close_taps[i][0], close_taps[i][1]);
+        }
+        for (i = 0; i < sizeof minus_taps / sizeof minus_taps[0]; i++) {
+            look_v3_init(&m, 18);
+            m.visible = 1;
+            look_v3_arm(&m);
+            look_v3_touch(&m, 1, minus_taps[i][0], minus_taps[i][1]);
+            CHECK(m.zone == LZ_MINUS,
+                  "tap %d,%d must reach the minus button, zone %d",
+                  minus_taps[i][0], minus_taps[i][1], m.zone);
+        }
+        for (i = 0; i < sizeof plus_taps / sizeof plus_taps[0]; i++) {
+            look_v3_init(&m, 18);
+            m.visible = 1;
+            look_v3_arm(&m);
+            look_v3_touch(&m, 1, plus_taps[i][0], plus_taps[i][1]);
+            CHECK(m.zone == LZ_PLUS,
+                  "tap %d,%d must reach the plus button, zone %d",
+                  plus_taps[i][0], plus_taps[i][1], m.zone);
+        }
+        for (i = 0; i < sizeof track_taps / sizeof track_taps[0]; i++) {
+            look_v3_init(&m, 18);
+            m.visible = 1;
+            look_v3_arm(&m);
+            look_v3_touch(&m, 1, track_taps[i][0], track_taps[i][1]);
+            CHECK(m.zone == LZ_TRACK,
+                  "tap %d,%d must reach the track, zone %d",
+                  track_taps[i][0], track_taps[i][1], m.zone);
+        }
+    }
+
     /* --- MENU long press ----------------------------------------------- */
     look_v3_init(&m, 18);
     look_v3_hold(&m, 100, 0);                       /* the key is up */
@@ -226,6 +321,16 @@ int main(void) {
     hold_change = hold_for(&m, 7300, 2100);
     CHECK((hold_change & LOOK_CLOSED) != 0, "a 2 s hold closes it again");
     CHECK(m.visible == 0, "the picker is hidden");
+
+    /* The first tap after opening must reach a control: the overlay arms
+     * the panel while the finger is up, so no press is swallowed. */
+    look_v3_init(&m, 18);
+    look_v3_hold(&m, 100, 0);                     /* the key is up */
+    hold_for(&m, 200, 2100);                      /* a 2 s hold opens it */
+    CHECK(m.visible == 1, "the picker is open");
+    look_v3_arm(&m);                              /* finger up: awake */
+    change = tap(&m, PANEL_X, row_y(0));
+    CHECK(m.sel == 1, "the first tap after opening selects, got %d", m.sel);
 
     /* opening lands on the page that holds the current look */
     look_v3_init(&m, 18);

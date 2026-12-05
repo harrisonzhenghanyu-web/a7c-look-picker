@@ -3,6 +3,11 @@ build/
 logs/
 backups/
 
+# the rollback kit of the body files (binary, re-created by every deploy);
+# the touch trace next to it is tracked, it is the evidence of the first
+# real session
+backup/body-pre-v3/
+
 # python
 __pycache__/
 *.pyc

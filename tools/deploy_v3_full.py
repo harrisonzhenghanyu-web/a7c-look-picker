@@ -1,0 +1,271 @@
+"""One camera session, the whole deployment.
+
+The body leaves USB as soon as the service session ends, so everything that
+has to happen on the camera happens in this one go:
+
+    1. read the evidence of the last session (touch trace, manifest, loader
+       log) and copy the touch trace to the PC
+    2. pull the files that are about to be replaced into backup/body-pre-v3/
+    3. write the V3 files and read every one of them back (md5)
+    4. write the active package pointer
+    5. check the file modes with the native shell and fix them if needed
+
+FileControl (0xff01) carries the bytes but no mode: a file it creates
+lands without the execute bit. The boot script waits for "test -x", so a
+non-executable one means the picker never starts. Overwriting an existing
+file keeps its mode, so the modes only have to be repaired when a file is
+new.
+
+    python tools/deploy_v3_full.py --package packages/default-18.bin
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import os
+import sys
+import time
+from io import BytesIO
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import v3_package as vpkg  # noqa: E402
+
+HOST = os.environ.get(
+    "A7C_TOOLKIT_HOST", r"C:\Users\z\a7c-work\zv-e10-toolkit-main\linux\host")
+VENDOR = r"C:\Users\z\a7c-work\zv-e10-toolkit-main\linux\vendor\Sony-PMCA-RE"
+for _p in (HOST, VENDOR):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import deploy_tolerant as dt  # noqa: E402
+
+dt.install_tolerant()
+
+import zve10_common as common  # noqa: E402
+from pmca.commands.usb import senserShellCommand  # noqa: E402
+
+DEST = "/setting/zvc"
+VERSION = "39119_05.2021111501"
+ACTIVE = DEST + "/active"
+PACKAGE_REMOTE = DEST + "/look-package.bin"
+DEFAULT_PACKAGE = "packages/default-18.bin"
+
+BASE_FILES = [
+    ("vendor/zvc_fl4.ko", DEST + "/zvc_fl4.ko"),
+    ("dist/zvc_v3_loader.elf", DEST + "/zvc_v3_loader"),
+    ("dist/a7c-look-v3.so", DEST + "/a7c-look-v3.so"),
+    ("dist/req-check.req", DEST + "/a7c-look-check.req"),
+    ("dist/req-install.req", DEST + "/a7c-look-install.req"),
+    ("dist/req-remove.req", DEST + "/a7c-look-remove.req"),
+    ("dist/a7c-look-guard.elf", DEST + "/a7c-look-guard.elf"),
+    ("boot/zvc-boot-v3.sh", DEST + "/zvc-boot.sh"),
+]
+
+BACKUP_TARGETS = [
+    DEST + "/zvc-boot.sh",
+    DEST + "/zvc_fl4.ko",
+    DEST + "/a7c-look-ui2.so",
+    DEST + "/a7c-look-guard.elf",
+    DEST + "/a7c-look-install.req",
+    DEST + "/a7c-look-check.req",
+    DEST + "/a7c-look-remove.req",
+    DEST + "/a7c-look-v3.so",
+]
+
+# What the last session left behind. The touch trace is the evidence for
+# the touch problems, so it is copied to the PC before anything is written.
+EVIDENCE = [
+    ("/setting/zvc/v3/touch.log", "touch trace of the last session", True),
+    ("/setting/zvc/look-manifest.txt", "manifest", True),
+    ("/setting/zvc/load.log", "loader log", True),
+    ("/setting/zvc/look-strength.txt", "strength memory", True),
+]
+
+NEED_X = [
+    DEST + "/zvc-boot.sh",
+    DEST + "/zvc_v3_loader",
+    DEST + "/a7c-look-guard.elf",
+]
+
+NEED_644 = [
+    DEST + "/a7c-look-v3.so",
+    DEST + "/look-package.bin",
+    DEST + "/active",
+]
+
+
+def md5(data: bytes) -> str:
+    return hashlib.md5(data).hexdigest()
+
+
+def read_remote(camera, path):
+    buf = BytesIO()
+    camera.readFile(path, buf)
+    return buf.getvalue()
+
+
+def complete(camera):
+    ok = True
+
+    # --- 0. refuse to touch a body we do not know ---------------------
+    version = read_remote(camera, "/version.txt").decode("utf-8", "replace")
+    print("camera version:", version.strip()[:80])
+    if VERSION not in version:
+        print("REFUSING: this build is only for ILCE-7C FW 2.00 (%s)" % VERSION)
+        return
+
+    # --- 1. the evidence of the last session --------------------------
+    print("")
+    print("step 1: read the evidence of the last session")
+    evidence_dir = ROOT / "backup"
+    evidence_dir.mkdir(parents=True, exist_ok=True)
+    for path, what, as_text in EVIDENCE:
+        try:
+            data = read_remote(camera, path)
+        except Exception as exc:  # noqa: BLE001
+            print("  -  %-38s 读不到 (%s)" % (path, type(exc).__name__))
+            continue
+        print("  +  %-38s %6d B  %s" % (path, len(data), what))
+        if path.endswith("touch.log"):
+            keep = evidence_dir / "touch-log-pre-v3.txt"
+            keep.write_bytes(data)
+            print("     -> %s" % keep)
+        if as_text:
+            text = data.decode("utf-8", "replace")
+            for line in text.splitlines()[-25:]:
+                print("        | " + line)
+
+    # --- 2. back up what we are about to replace ----------------------
+    backup_dir = ROOT / "backup" / "body-pre-v3"
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    print("")
+    print("step 2: pull the files we are about to replace")
+    for remote in BACKUP_TARGETS:
+        try:
+            data = read_remote(camera, remote)
+        except Exception:  # noqa: BLE001
+            print("  -  %-38s (not on the body)" % remote)
+            continue
+        name = remote.strip("/").replace("/", "__")
+        (backup_dir / name).write_bytes(data)
+        print("  +  %-38s %7d B -> backup/body-pre-v3/%s" % (remote, len(data), name))
+
+    # --- 3. write ------------------------------------------------------
+    package = SELECTED
+    files = BASE_FILES + [(package, PACKAGE_REMOTE)]
+    print("")
+    print("step 3: write the V3 files")
+    for src, dst in files:
+        local = ROOT / src
+        if not local.exists():
+            print("  MISSING local file:", src)
+            ok = False
+            continue
+        new = local.read_bytes()
+        try:
+            camera.writeFile(dst, new)
+        except Exception as exc:  # noqa: BLE001
+            print("  WRITE FAILED %s: %s" % (dst, exc))
+            ok = False
+            continue
+        try:
+            back = read_remote(camera, dst)
+        except Exception as exc:  # noqa: BLE001
+            print("  READBACK FAILED %s: %s" % (dst, exc))
+            ok = False
+            continue
+        same = md5(back) == md5(new)
+        print("  %s %-38s %7d B  %s" % ("OK  " if same else "DIFF", dst,
+                                       len(new), md5(new)))
+        if not same:
+            ok = False
+
+    print("")
+    print("step 4: write the active pointer")
+    try:
+        camera.writeFile(ACTIVE, (PACKAGE_REMOTE + "\n").encode("utf-8"))
+        print("  active ->", read_remote(camera, ACTIVE).decode("utf-8", "replace").strip())
+    except Exception as exc:  # noqa: BLE001
+        print("  writing the active pointer failed:", exc)
+        ok = False
+
+    # --- 5. the modes --------------------------------------------------
+    print("")
+    print("step 5: check and repair the file modes")
+    try:
+        dev = camera.dev
+        try:
+            dev.driver.backend.dev.default_timeout = 30000
+        except AttributeError:
+            pass
+        camera.setTerminalEnable(True)
+        time.sleep(1.0)
+        common.drain(dev, 0.7)
+
+        def sh(name, text, timeout=45):
+            out = common.command(dev, name, text, timeout)
+            print("  --- %s (rc=%s)" % (text, out["exit_code"]))
+            for line in out["output"].strip().splitlines():
+                print("      " + line)
+            return out
+
+        sh("ls", "ls -l %s/zvc-boot.sh %s/zvc_v3_loader %s/a7c-look-guard.elf %s/a7c-look-v3.so %s/look-package.bin"
+           % (DEST, DEST, DEST, DEST, DEST))
+        for path in NEED_X:
+            sh("chmod", "chmod 755 %s" % path)
+        for path in NEED_644:
+            sh("chmod", "chmod 644 %s" % path)
+        sh("mkdir", "mkdir -p %s/v3" % DEST)
+        sh("sync", "sync")
+        sh("ls2", "ls -l %s/zvc-boot.sh %s/zvc_v3_loader %s/a7c-look-guard.elf %s/a7c-look-v3.so %s/look-package.bin"
+           % (DEST, DEST, DEST, DEST, DEST))
+        try:
+            camera.setTerminalEnable(False)
+        except Exception:  # noqa: BLE001
+            pass
+    except Exception as exc:  # noqa: BLE001
+        print("  the native shell did not answer: %s: %s" % (type(exc).__name__, exc))
+        print("  the files are written; run tools/fix_modes.py in a later session")
+
+    print("")
+    print("RESULT:", "all files written and verified" if ok else "PROBLEMS, see above")
+    print("Next: unplug USB, pull the battery for 10 s, power on, wait 30 s to")
+    print("1 min, half press the shutter, tap the screen, then hold MENU for 2 s.")
+    print("The kernel seals the catalogue at boot: swapping the pack needs a")
+    print("cold boot, not a reboot.")
+
+
+SELECTED = DEFAULT_PACKAGE
+
+
+def main() -> int:
+    global SELECTED
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--package", default=DEFAULT_PACKAGE,
+                    help="look package to deploy (default: %(default)s)")
+    args = ap.parse_args()
+    SELECTED = args.package
+    pkg = ROOT / SELECTED
+    if not pkg.exists():
+        print("package not found:", pkg)
+        return 2
+    info = vpkg.parse_pkg(pkg.read_bytes())
+    print("package: %s  looks=%d  file_crc=0x%08x  fingerprint=0x%08x"
+          % (SELECTED, info["count"], info["digest"], info["fingerprint"]))
+    print("opening service session")
+    senserShellCommand(driverName="libusb", complete=complete)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except SystemExit:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        print("EXCEPTION:", type(exc).__name__, exc)
+        raise SystemExit(1)

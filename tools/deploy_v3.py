@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Deploy the V3 look picker to the camera in one FileControl session.
 
 Why FileControl and not a terminal: the service terminal handshake
@@ -9,10 +8,11 @@ proved this path, so V3 reuses it verbatim.
 What it does, in one session:
     1. read /version.txt and refuse to touch anything that is not
        ILCE-7C FW 2.00 (39119_05.2021111501)
-    2. write every V3 file into /setting/zvc
-    3. write the chosen look package to /setting/zvc/look-package.bin
-    4. write /setting/zvc/active (the package the loader should load)
-    5. read everything back and compare md5
+    2. pull the files it is about to replace into backup/body-pre-v3/ first
+    3. write every V3 file into /setting/zvc
+    4. write the chosen look package to /setting/zvc/look-package.bin
+    5. write /setting/zvc/active (the package the loader should load)
+    6. read everything back and compare md5
 
 Which pack goes in is a choice: --list shows the available packs and
 --package picks one. The pack always lands on look-package.bin, so the boot
@@ -49,22 +49,34 @@ from pmca.commands.usb import senserShellCommand  # noqa: E402
 
 DEST = "/setting/zvc"
 VERSION = "39119_05.2021111501"
-ACTIVE = f"{DEST}/active"
-PACKAGE_REMOTE = f"{DEST}/look-package.bin"
+ACTIVE = DEST + "/active"
+PACKAGE_REMOTE = DEST + "/look-package.bin"
 DEFAULT_PACKAGE = "packages/default-18.bin"
 
 BASE_FILES = [
-    ("vendor/zvc_fl4.ko", f"{DEST}/zvc_fl4.ko"),
-    ("dist/zvc_v3_loader.elf", f"{DEST}/zvc_v3_loader"),
-    ("dist/a7c-look-v3.so", f"{DEST}/a7c-look-v3.so"),
-    ("dist/req-check.req", f"{DEST}/a7c-look-check.req"),
-    ("dist/req-install.req", f"{DEST}/a7c-look-install.req"),
-    ("dist/req-remove.req", f"{DEST}/a7c-look-remove.req"),
-    ("dist/a7c-look-guard.elf", f"{DEST}/a7c-look-guard.elf"),
-    ("boot/zvc-boot-v3.sh", f"{DEST}/zvc-boot.sh"),
+    ("vendor/zvc_fl4.ko", DEST + "/zvc_fl4.ko"),
+    ("dist/zvc_v3_loader.elf", DEST + "/zvc_v3_loader"),
+    ("dist/a7c-look-v3.so", DEST + "/a7c-look-v3.so"),
+    ("dist/req-check.req", DEST + "/a7c-look-check.req"),
+    ("dist/req-install.req", DEST + "/a7c-look-install.req"),
+    ("dist/req-remove.req", DEST + "/a7c-look-remove.req"),
+    ("dist/a7c-look-guard.elf", DEST + "/a7c-look-guard.elf"),
+    ("boot/zvc-boot-v3.sh", DEST + "/zvc-boot.sh"),
 ]
 
 SELECTED = DEFAULT_PACKAGE
+
+# Files this deployment overwrites. They are pulled to the PC first so a
+# rollback is always possible without another body backup.
+BACKUP_TARGETS = [
+    DEST + "/zvc-boot.sh",
+    DEST + "/zvc_fl4.ko",
+    DEST + "/a7c-look-ui2.so",
+    DEST + "/a7c-look-guard.elf",
+    DEST + "/a7c-look-install.req",
+    DEST + "/a7c-look-check.req",
+    DEST + "/a7c-look-remove.req",
+]
 
 
 def files_for(package: str):
@@ -83,11 +95,10 @@ def list_packages() -> int:
         try:
             info = vpkg.parse_pkg(path.read_bytes())
         except Exception as exc:  # noqa: BLE001
-            print(f"  {rel:<40} 无法解析: {exc}")
+            print("  %-40s 无法解析: %s" % (rel, exc))
             continue
-        print(f"  {rel:<40} {info['count']:2d} 档  "
-              f"file_crc=0x{info['digest']:08x}  "
-              f"fingerprint=0x{info['fingerprint']:08x}")
+        print("  %-40s %2d 档  file_crc=0x%08x  fingerprint=0x%08x"
+              % (rel, info["count"], info["digest"], info["fingerprint"]))
     return 0
 
 
@@ -105,10 +116,29 @@ def complete(camera) -> None:
     print("camera version:", text.strip()[:80])
     if VERSION not in text:
         print("REFUSING: this build is only for ILCE-7C FW 2.00 "
-              f"({VERSION}); the addresses are hard coded.")
+              "(%s); the addresses are hard coded." % VERSION)
         return
 
+    # --- pull what we are about to overwrite, before we touch anything -----
+    backup_dir = ROOT / "backup" / "body-pre-v3"
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    print("")
+    print("step 1: pull the files we are about to replace")
+    for remote in BACKUP_TARGETS:
+        buf = BytesIO()
+        try:
+            camera.readFile(remote, buf)
+        except Exception:  # noqa: BLE001
+            print("  -  %-40s (not on the body)" % remote)
+            continue
+        data = buf.getvalue()
+        name = remote.strip("/").replace("/", "__")
+        (backup_dir / name).write_bytes(data)
+        print("  +  %-40s %8d B -> backup/body-pre-v3/%s" % (remote, len(data), name))
+
     ok = True
+    print("")
+    print("step 2: write the V3 files")
     for src, dst in files_for(SELECTED):
         local = ROOT / src
         if not local.exists():
@@ -119,7 +149,7 @@ def complete(camera) -> None:
         try:
             camera.writeFile(dst, new)
         except Exception as exc:  # noqa: BLE001
-            print(f"WRITE FAILED {dst}: {exc}")
+            print("WRITE FAILED %s: %s" % (dst, exc))
             ok = False
             continue
         buf = BytesIO()
@@ -127,14 +157,16 @@ def complete(camera) -> None:
             camera.readFile(dst, buf)
             back = buf.getvalue()
         except Exception as exc:  # noqa: BLE001
-            print(f"READBACK FAILED {dst}: {exc}")
+            print("READBACK FAILED %s: %s" % (dst, exc))
             ok = False
             continue
         same = md5(back) == md5(new)
-        print(f"  {'OK  ' if same else 'DIFF'} {dst:<40} {len(new):>7} B  {md5(new)}")
+        print("  %s %-40s %7d B  %s" % ("OK  " if same else "DIFF", dst, len(new), md5(new)))
         if not same:
             ok = False
 
+    print("")
+    print("step 3: write the active pointer")
     try:
         camera.writeFile(ACTIVE, (PACKAGE_REMOTE + "\n").encode("utf-8"))
         buf = BytesIO()
@@ -144,6 +176,7 @@ def complete(camera) -> None:
         print("writing the active pointer failed:", exc)
         ok = False
 
+    print("")
     print("RESULT:", "all files written and verified" if ok else "PROBLEMS, see above")
     print("Next: unplug USB, pull the battery for 10 s, power on, wait 30 s to")
     print("1 min, half press the shutter, tap the screen, hold MENU for 2 s.")
@@ -171,8 +204,8 @@ def main() -> int:
         return 2
     data = pkg.read_bytes()
     info = vpkg.parse_pkg(data)
-    print(f"package: {SELECTED}  looks={info['count']}  "
-          f"file_crc=0x{info['digest']:08x}  fingerprint=0x{info['fingerprint']:08x}")
+    print("package: %s  looks=%d  file_crc=0x%08x  fingerprint=0x%08x"
+          % (SELECTED, info["count"], info["digest"], info["fingerprint"]))
     print("opening service session (no terminal enable)")
     senserShellCommand(driverName="libusb", complete=complete)
     return 0

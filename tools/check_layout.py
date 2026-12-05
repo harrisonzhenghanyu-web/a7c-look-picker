@@ -44,7 +44,11 @@ def main() -> int:
             "PLUS_X1", "TRACK_X0", "TRACK_X1", "TRACK_Y0", "TRACK_Y1",
             "TRACK_SEGS", "SEG_H", "STR_BAR_X0", "STR_BAR_X1", "STR_BAR_Y0",
             "STR_BAR_Y1", "LOOK_ROWS", "LOOK_MAX", "CLOSE_X0", "CLOSE_X1",
-            "CLOSE_Y0", "CLOSE_Y1", "ROW_X0", "ROW_X1"]
+            "CLOSE_Y0", "CLOSE_Y1", "CLOSE_TEXT_X", "CLOSE_TEXT_W",
+            "CLOSE_HIT_X0", "CLOSE_HIT_X1", "CLOSE_HIT_Y0", "CLOSE_HIT_Y1",
+            "TITLE_W", "MINUS_HIT_X0", "MINUS_HIT_X1", "TRACK_HIT_X0",
+            "TRACK_HIT_X1", "PLUS_HIT_X0", "PLUS_HIT_X1",
+            "ROW_X0", "ROW_X1"]
     missing = [n for n in need if n not in d]
     if missing:
         print("missing defines:", missing)
@@ -95,6 +99,13 @@ def main() -> int:
         errors.append("the pager separator must sit in the middle of the gap")
     if d["CLOSE_X1"] > d["INNER_X1"] or d["CLOSE_X0"] < d["INNER_X0"]:
         errors.append("the close button leaves the padded area")
+    if (d["CLOSE_TEXT_X"] < d["CLOSE_X0"] or
+            d["CLOSE_TEXT_X"] + d["CLOSE_TEXT_W"] > d["CLOSE_X1"]):
+        errors.append("the close label does not fit into the close button")
+    if d["CLOSE_HIT_X1"] > d["RAIL_X1"] or d["CLOSE_HIT_X0"] < d["INNER_X0"] + d["TITLE_W"]:
+        errors.append("the close target overlaps the title or leaves the panel")
+    if d["CLOSE_HIT_Y1"] > 480:
+        errors.append("the close target runs past the bottom of the frame")
     if d["ROW_X0"] < d["RAIL_X0"] or d["ROW_X1"] > d["RAIL_X1"]:
         errors.append("the row background leaves the panel")
     if d["ROW_X1"] - d["ROW_X0"] < 180:
@@ -115,6 +126,12 @@ def main() -> int:
         errors.append("the minus/plus buttons are too small for a finger")
     if d["TRACK_Y0"] < d["STR_BAR_Y0"] or d["TRACK_Y1"] > d["STR_BAR_Y1"]:
         errors.append("the track leaves the strength bar")
+    if d["MINUS_X0"] < d["STR_BAR_X0"] or d["PLUS_X1"] > d["STR_BAR_X1"]:
+        errors.append("a strength button leaves the bar")
+    if d["MINUS_HIT_X1"] > d["TRACK_HIT_X0"] or d["TRACK_HIT_X1"] > d["PLUS_HIT_X0"]:
+        errors.append("two strength targets overlap")
+    if d["MINUS_HIT_X0"] < d["STR_BAR_X0"] or d["PLUS_HIT_X1"] > 640:
+        errors.append("a strength target leaves the frame")
 
     if errors:
         print("layout problems:")

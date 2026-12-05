@@ -26,6 +26,19 @@ void look_v3_init(struct look_v3 *m, int count) {
     m->have_sample = m->released = m->pending = m->fired = 0;
 }
 
+/* The panel takes presses again as soon as the finger has been seen off
+ * the screen. The overlay calls this every frame while the finger is up,
+ * so the first tap after opening the picker already works.
+ *
+ * The old code armed the panel only when it saw a release. That made the
+ * first tap after opening do nothing at all: the press was dropped, the
+ * release armed the panel, and only the second tap reached a control.
+ * On the body this is what made the strength buttons and the close
+ * button look dead. */
+void look_v3_arm(struct look_v3 *m) {
+    m->touch_ready = 1;
+}
+
 void look_v3_set_count(struct look_v3 *m, int count) {
     m->count = clampi(count, 0, LOOK_MAX);
     if (m->sel > m->count) {
@@ -169,6 +182,14 @@ unsigned look_v3_touch(struct look_v3 *m, int down, int x, int y) {
         }
     }
 
+    /* A press without a position is the panel waking up, not a tap: the
+     * camera reports 32767 on both axes when the finger is gone. Arm the
+     * panel and ignore the event. */
+    if (x >= LOOK_TOUCH_INVALID || y >= LOOK_TOUCH_INVALID) {
+        look_v3_arm(m);
+        return 0;
+    }
+
     if (!m->touch_ready) return 0;
     m->touching = 1;
     m->zone = LZ_NONE;
@@ -179,7 +200,8 @@ unsigned look_v3_touch(struct look_v3 *m, int down, int x, int y) {
      * the live view and must not reach a control: with a y-only test the
      * tap-to-focus gesture used to flip the LOOK switch. */
     if (x >= RAIL_X0 && x < RAIL_X1) {
-        if (y >= CLOSE_Y0 && y < CLOSE_Y1 && x >= CLOSE_X0 && x < CLOSE_X1) {
+        if (y >= CLOSE_HIT_Y0 && y < CLOSE_HIT_Y1 &&
+            x >= CLOSE_HIT_X0 && x < CLOSE_HIT_X1) {
             m->zone = LZ_CLOSE;
         } else if (y >= TOGGLE_Y0 && y < TOGGLE_Y1) {
             m->zone = LZ_TOGGLE;
@@ -194,16 +216,16 @@ unsigned look_v3_touch(struct look_v3 *m, int down, int x, int y) {
                 m->zone_row = row;
             }
         }
-    } else if (y >= TRACK_Y0 && y < TRACK_Y1 &&
-               x >= STR_BAR_X0 && x < STR_BAR_X1) {
-        if (x >= MINUS_X0 && x < MINUS_X1) {
+    } else if (y >= STR_BAR_Y0 && y < STR_BAR_Y1 &&
+               x >= STR_BAR_X0 && x < PLUS_HIT_X1) {
+        if (x >= MINUS_HIT_X0 && x < MINUS_HIT_X1) {
             m->zone = LZ_MINUS;
-        } else if (x >= PLUS_X0 && x < PLUS_X1) {
-            m->zone = LZ_PLUS;
-        } else if (x >= TRACK_X0 && x < TRACK_X1) {
+        } else if (x >= TRACK_HIT_X0 && x < TRACK_HIT_X1) {
             m->zone = LZ_TRACK;
             m->dragging = 1;
             return strength_delta(m, look_v3_strength_from_x(x) - look_v3_strength(m));
+        } else if (x >= PLUS_HIT_X0 && x < PLUS_HIT_X1) {
+            m->zone = LZ_PLUS;
         }
     }
     return LOOK_REDRAW;

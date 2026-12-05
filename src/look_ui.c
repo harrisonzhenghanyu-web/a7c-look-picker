@@ -12,6 +12,7 @@
  */
 #define _GNU_SOURCE
 #include "look_menu.h"
+#include "manifest_parse.h"
 #include <dlfcn.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -45,6 +46,10 @@ static key_inst_fn get_instance_fn;
 static event_status_fn event_status;
 
 #define MENU_EVENT 0x150100f0
+
+/* Touch panel states: 5 = a finger went down, 6 = it came up. */
+#define TOUCH_DOWN 5
+#define TOUCH_UP   6
 
 /* Text offset inside a row plate: the rows are taller now, so the name is
  * centred in the plate instead of sitting 4 px below its top edge. */
@@ -178,51 +183,15 @@ static int read_small(const char *path, char *buf, int cap) {
     return total;
 }
 
-/* Truncate to at most max bytes without splitting a UTF-8 sequence. */
-static void utf8_clip(char *dst, size_t cap, const char *src, size_t max) {
-    size_t n = 0;
-    while (src[n] && n < max) n++;
-    while (n > 0 && ((unsigned char)src[n] & 0xc0) == 0x80) n--;
-    if (n >= cap) n = cap - 1;
-    memcpy(dst, src, n);
-    dst[n] = 0;
-}
-
-/* Manifest written by zvc_v3_loader:
- *   ZV3 1 <count> <digest8>
- *   <index> <id> <display name>
- */
-/* Hand written number parsers. sscanf() would drag in
- * __isoc99_sscanf@GLIBC_2.7 and the camera's libc only needs GLIBC_2.4. */
-static int parse_dec(const char **p, unsigned long *out) {
-    unsigned long v = 0;
-    int any = 0;
-    while (**p >= '0' && **p <= '9') {
-        v = v * 10u + (unsigned long)(**p - '0');
-        (*p)++;
-        any = 1;
-    }
-    *out = v;
-    return any;
-}
-
-static int parse_hex(const char **p, unsigned long *out) {
-    unsigned long v = 0;
-    int any = 0;
-    for (;;) {
-        char c = **p;
-        int d;
-        if (c >= '0' && c <= '9') d = c - '0';
-        else if (c >= 'a' && c <= 'f') d = c - 'a' + 10;
-        else if (c >= 'A' && c <= 'F') d = c - 'A' + 10;
-        else break;
-        v = v * 16u + (unsigned long)d;
-        (*p)++;
-        any = 1;
-    }
-    *out = v;
-    return any;
-}
+/* The manifest parser (utf8 clipping, number parsing, header and row
+ * layout) lives in manifest_parse.h. The overlay and the host unit test
+ * have to agree on it, and the header has four fields:
+ *
+ *   ZV3 <version> <count> <digest8>
+ *
+ * The version has to be consumed before the count. A parser that stops
+ * after the version reads 1 as the look count, draws a single row and
+ * leaves the rest of the package invisible. */
 
 static void load_manifest(void) {
     static char buf[4096];
@@ -244,38 +213,22 @@ static void load_manifest(void) {
 
         if (first) {
             first = 0;
-            const char *q = line;
             unsigned long count = 0, digest = 0;
-            if (q[0] == 'Z' && q[1] == 'V' && q[2] == '3') {
-                q += 3;
-                while (*q == ' ') q++;
-                if (parse_dec(&q, &count)) {
-                    while (*q == ' ') q++;
-                    parse_hex(&q, &digest);
-                    manifest_count = count > 0 && count <= LOOK_MAX ? (int)count : 0;
-                }
-            }
+            if (manifest_parse_header(line, &count, &digest) && count > 0 &&
+                count <= LOOK_MAX)
+                manifest_count = (int)count;
         } else {
-            const char *q = line;
             unsigned long index = 0;
             char id[64], name[128];
             id[0] = name[0] = 0;
-            if (parse_dec(&q, &index) && index < LOOK_MAX) {
-                int i = 0, j = 0;
-                while (*q == ' ') q++;
-                while (*q && *q != ' ' && *q != '\n' && i < (int)sizeof id - 1)
-                    id[i++] = *q++;
-                id[i] = 0;
-                while (*q == ' ') q++;
-                while (*q && *q != '\n' && j < (int)sizeof name - 1)
-                    name[j++] = *q++;
-                name[j] = 0;
-                if (i > 0) {
-                    utf8_clip(manifest_ids[index], sizeof manifest_ids[index], id,
-                              sizeof manifest_ids[index] - 1);
-                    utf8_clip(manifest_names[index], sizeof manifest_names[index],
-                              j > 0 ? name : id, sizeof manifest_names[index] - 1);
-                }
+            if (manifest_parse_row(line, LOOK_MAX, &index, id, sizeof id,
+                                  name, sizeof name)) {
+                manifest_utf8_clip(manifest_ids[index],
+                                  sizeof manifest_ids[index], id,
+                                  sizeof manifest_ids[index] - 1);
+                manifest_utf8_clip(manifest_names[index],
+                                  sizeof manifest_names[index], name,
+                                  sizeof manifest_names[index] - 1);
             }
         }
         if (last) break;
@@ -303,9 +256,9 @@ static void load_strength(void) {
         *end = 0;
         const char *q = line;
         unsigned long uslot = 0, uvalue = 0;
-        if (parse_dec(&q, &uslot)) {
+        if (manifest_parse_dec(&q, &uslot)) {
             while (*q == ' ') q++;
-            if (parse_dec(&q, &uvalue) &&
+            if (manifest_parse_dec(&q, &uvalue) &&
                 uslot >= 1 && uslot <= LOOK_MAX &&
                 uvalue >= (unsigned long)LOOK_STR_MIN &&
                 uvalue <= (unsigned long)LOOK_STR_MAX)
@@ -405,12 +358,12 @@ static void draw(void) {
 
     /* header */
     snprintf(ui.texts[LBL_TITLE], sizeof ui.texts[LBL_TITLE], "LOOK 滤镜");
-    place(ui.labels[LBL_TITLE], 1, INNER_X0, TITLE_Y0, 140, 26);
+    place(ui.labels[LBL_TITLE], 1, INNER_X0, TITLE_Y0, TITLE_W, 26);
     ui.set_text(ui.labels[LBL_TITLE], ui.texts[LBL_TITLE]);
 
     place(ui.close_btn, 0, CLOSE_X0, CLOSE_Y0, CLOSE_X1 - CLOSE_X0, CLOSE_Y1 - CLOSE_Y0);
     ui.set_color(ui.close_btn, m->zone == LZ_CLOSE ? C_BTN_DOWN : C_BTN);
-    place(ui.labels[LBL_CLOSE], 1, CLOSE_X0 + 10, CLOSE_Y0 + 2, 60, 24);
+    place(ui.labels[LBL_CLOSE], 1, CLOSE_TEXT_X, CLOSE_Y0 + 2, CLOSE_TEXT_W, 24);
     ui.set_text(ui.labels[LBL_CLOSE], "收起");
 
     /* current selection */
@@ -444,8 +397,9 @@ static void draw(void) {
             ui.set_text(ui.labels[LBL_ROW0 + row], ui.texts[LBL_ROW0 + row]);
             continue;
         }
-        utf8_clip(ui.texts[LBL_ROW0 + row], sizeof ui.texts[LBL_ROW0 + row],
-                  name_of(index), 36);
+        manifest_utf8_clip(ui.texts[LBL_ROW0 + row],
+                           sizeof ui.texts[LBL_ROW0 + row],
+                           name_of(index), 36);
         place(ui.labels[LBL_ROW0 + row], 1, ROW_TEXT_X,
                 LIST_Y0 + row * ROW_STEP + ROW_TEXT_DY, 210, 24);
         ui.set_text(ui.labels[LBL_ROW0 + row], ui.texts[LBL_ROW0 + row]);
@@ -526,19 +480,39 @@ static void draw(void) {
 static int trace_fd = -2;
 static unsigned trace_lines;
 
-static void trace_event(int state, int x, int y) {
-    if (trace_lines >= 240) return;
+static int trace_open(void) {
     if (trace_fd == -2) {
         trace_fd = (int)syscall(SYS_open, TRACE_PATH, 0x441, 0644);
         trace_lines = 0;
     }
-    if (trace_fd < 0) return;
-    char buf[80];
-    int n = snprintf(buf, sizeof buf, "s=%d x=%d y=%d z=%d sel=%d str=%d\n",
-                     state, (int)x, (int)y, ui.menu.zone, ui.menu.sel,
-                     look_v3_strength(&ui.menu));
+    return trace_fd;
+}
+
+/* One line per touch event.
+ *
+ * z0 is the zone the event was handled in: on a release that is the zone
+ * the control acted on. z is the zone the press landed in. n is the number
+ * of looks the manifest gave us, so the host can see that the catalogue
+ * was read and not only drawn. */
+static void trace_event(int state, int x, int y, int zone) {
+    if (trace_lines >= 240) return;
+    if (trace_open() < 0) return;
+    char buf[96];
+    int n = snprintf(buf, sizeof buf,
+                     "s=%d x=%d y=%d z0=%d z=%d sel=%d str=%d n=%d\n",
+                     state, (int)x, (int)y, zone, ui.menu.zone, ui.menu.sel,
+                     look_v3_strength(&ui.menu), manifest_count);
     if (n > 0) syscall(SYS_write, trace_fd, buf, (unsigned long)n);
     trace_lines++;
+}
+
+/* The overlay announces itself, so the host can tell "alive but no touch"
+ * apart from "not running at all". */
+static void trace_attach(void) {
+    if (trace_open() < 0) return;
+    char buf[64];
+    int n = snprintf(buf, sizeof buf, "attach looks=%d\n", manifest_count);
+    if (n > 0) syscall(SYS_write, trace_fd, buf, (unsigned long)n);
 }
 
 /* ---------------------------------------------------------------- tick -- */
@@ -623,6 +597,7 @@ int a7c_look_attach_v1(void *system, unsigned tid) {
 
     ui.attached = ui.running = 1;
     ui.set_animate(ui.ticker, 1);
+    trace_attach();
     return 0;
 }
 
@@ -653,13 +628,22 @@ static void tick(void *self) {
     short x = 32767, y = 32767;
     ui.mouse_position(ui.system, 0, &x, &y);
     int state = ui.mouse_state(ui.system, 0, 0);
+    /* The finger is off the screen, so the panel may take the next press.
+     * Arming it here instead of waiting for a release is what makes the
+     * first tap after opening the picker reach a control: the old code
+     * dropped that press, and on the body the strength buttons and the
+     * close button looked dead because of it. */
+    if (ui.menu.visible && (state != TOUCH_DOWN || x >= LOOK_TOUCH_INVALID))
+        look_v3_arm(&ui.menu);
     if ((uint32_t)state != ui.last_touch) {
         ui.last_touch = (uint32_t)state;
-        if (ui.menu.visible && (state == 5 || state == 6)) {
-            trace_event(state, x, y);
+        if (ui.menu.visible && (state == TOUCH_DOWN || state == TOUCH_UP)) {
+            int zone = ui.menu.zone;
+            unsigned change = look_v3_touch(&ui.menu,
+                                         state == TOUCH_DOWN ? 1 : 0, x, y);
+            trace_event(state, x, y, zone);
             a7c_look_dbg_v1[1]++;
             a7c_look_dbg_v1[2] = (uint32_t)(ui.menu.sel);
-            unsigned change = look_v3_touch(&ui.menu, state == 5 ? 1 : 0, x, y);
             if (change & (LOOK_APPLIED | LOOK_STRENGTH)) {
                 a7c_look_dbg_v1[3] = (uint32_t)ui.menu.sel;
                 int rc = apply_look(ui.menu.sel, look_v3_strength(&ui.menu));
