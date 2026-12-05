@@ -151,6 +151,12 @@ int main(void) {
     CHECK((change & LOOK_STRENGTH) == 0,
           "a tap on the live view must not change the strength");
     CHECK(look_v3_strength(&m) == LOOK_STR_MAX, "the strength is untouched");
+    change = tap(&m, STR_BAR_X1 + 20, TRACK_Y0 + 4);
+    CHECK((change & LOOK_STRENGTH) == 0,
+          "a tap right of the strength bar must not change the strength");
+    change = tap(&m, STR_BAR_X0 - 20, TRACK_Y0 + 4);
+    CHECK((change & LOOK_STRENGTH) == 0,
+          "a tap left of the strength bar must not change the strength");
 
     /* --- strength ------------------------------------------------------ */
     look_v3_init(&m, 18);
