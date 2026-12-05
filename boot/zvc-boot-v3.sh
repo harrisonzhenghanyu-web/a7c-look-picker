@@ -12,6 +12,9 @@ echo "=== zvc-boot uptime=$("$BB" cat /proc/uptime)"
 test -f "$D/NO-LUT" && { echo "disabled by NO-LUT"; exit 0; }
 insmod "$D/zvc_fl4.ko" || echo "insmod rc=$?"
 "$BB" chmod 755 "$D/zvc_v3_loader" 2>/dev/null
+# The loader writes the look names into /tmp_bt/a7c-v3/; if the directory is
+# missing that write is lost, so create it before the loader runs.
+"$BB" mkdir -p /tmp_bt/a7c-v3 2>/dev/null
 "$D/zvc_v3_loader" || echo "v3 loader rc=$?"
 "$BB" grep zvc /proc/modules
 echo "done"

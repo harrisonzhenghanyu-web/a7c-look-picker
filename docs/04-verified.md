@@ -14,12 +14,51 @@
 | 交互规则 | `tests/test_look_menu.c`（WSL gcc 主机单测） | **58 项检查全过**：命中判定、唯一开关、强度边界与按档记忆、翻页边界、长按开合 |
 | 版式几何 | `tools/check_layout.py` | 列表 / 翻页 / 强度 / 开关各带互不重叠，全部在 480 px 内 |
 
-## 二、还没验证的（必须真机）
+## 二、QEMU 模拟器（`sony-a7c`）已验证的部分 —— 2026-12-05
+
+环境：本机 `D:\A7C项目开发\a7c-emulator-lab`，WSL `A7C-Ubuntu-24.04`，
+快照 `pipeline_v1_live`（SHA-256 `d6b4a99b…1bb265a`，与交接文档 §12 归档一致），
+机内跑的是**真机同一份固件与用户态**（`/setting/zvc` 里还留着 V2 的全套文件）。
+
+| 项目 | 怎么验的 | 结论 |
+| --- | --- | --- |
+| 文件传输 | base64 分块（450 B/块）经机身 ash shell 写入，机身 `busybox sha256sum` 回读 | 装载器与 38832 B 的包 **逐字节一致**（`9e70f5df…`） |
+| 内核加载 | `insmod /setting/zvc/zvc_fl4.ko` | `rc=0`，`/proc/modules` 出现 `zvc_fl4 488515 0 [permanent]` |
+| **v1 内核收不收这个包** | 运行 `zvc_v3_loader` | ✅ **`v3: loaded 0x00000012 looks`（18 档）**；`/setting/zvc/load.log` = `v3 pkg=/setting/zvc/default-18.bin count=18 digest=5c6715ff rc=0` |
+| 档名清单 | 读三处 manifest | `/setting/zvc/look-manifest.txt`、`/tmp_bt/manifest-v3.txt`、`/tmp_bt/a7c-v3/manifest.txt` 都写成，首行 `ZV3 1 18 5c6715ff` + 18 行档位；中文字段是合法 UTF-8（`e6a087e58786` = 标定） |
+| FD_APPLY 调用 | `zvc_ctl apply <slot> <packed>` | slot 0/1/2 + 强度字 `0x0A04A529`(100%) / `0x0504A529`(50%) / `0x0104A529`(10%) 全部 `rc=0` |
+| 浮层注入载荷 | `a7c-look-guard.elf` check / install | 代码洞、hook、dlopen/dlsym 地址全部解析成功；install 后 `code_readback=1 hook_readback=1 state_readback=1`；状态块 `GLTM enabled=1 error=0` |
+| 注入器线程冻结 | guard 冻结 im.elf | 185 个线程全部 attach → SIGSTOP → detach 成功 |
+
+证据：`D:\A7C项目开发\a7c-emulator-lab\.lab\qemu\v3-emulator-20261205\`（LCD 抓屏、串口日志、manifest 十六进制）。
+
+### 模拟器**答不了**的（仍然只能真机）
+
+1. **滤镜对画面的实际影响**：模拟器显示的是**静止的**合成测试图（灰阶竖条 + NO CARD），
+   LUT 不走这条渲染路径 —— 间隔 4 s 连抓三帧，sha256 完全相同。
+   所以"强度是不是真按比例混合"（下面 C 段）**在模拟器里测不出来**。
+2. **浮层 UI 的样子**：guard 装好后 loader 状态是 `count=0 error=0`，即 **hook 一次都没开火** ——
+   模拟器的按键进不了相机的事件循环（交接文档 §7 已记这条）。浮层的画面、坐标都要等真机。
+3. 触摸坐标、半透明观感、中文字号：同理。
+
+### 模拟器上顺带抓出来的两个真问题
+
+1. **装载器不退出（已修）** —— `src/v3_loader.c` 的 `_start` 原本是 `bl v3_main; b .`，
+   进程原地死循环。模拟器上它把 ash 会话堵死（shell 再也不回话）；
+   **真机上它会让 `zvc-boot.sh` 永远卡在下一行，开机脚本后面的步骤全都不执行**。
+   已改成 `bl v3_main; mov r7,#1; svc #0`（真 exit），重建后 `LOADER_RC=0`，shell 继续正常。
+2. **注入器的 2 秒冻结预算对模拟器不够** —— guard 的 `native_freeze.h` 把冻结 im.elf 线程的
+   总预算写死 2000 ms；模拟器上 185 个线程要 ~2.1 s，于是返回 `-96`（预算耗尽）。
+   把 2000 改成 20000 后 check / install 都返回 0。
+   **交付用的 guard 保持与 V2 逐字节相同**（真机已验证过）；这里只是记一笔：
+   要在模拟器里做注入实验，改 `native_freeze.h` 的 2000 → 20000 重编一份即可，不影响真机。
+
+## 三、还没验证的（必须真机）
 
 V3 的三个方向里，**滤镜外置的协议**、**浮层结构**、**强度编码**都有上游源码或 V2 实机数据兜底，
-但下面这些只有真机能回答：
+但下面这些只有真机能回答（模拟器答不了的部分见第二节）：
 
-1. v1 内核（14252 B）会不会接受装载器推的包 —— V2.3 的失败就栽在这一步
+1. ~~v1 内核会不会接受装载器推的包~~ —— **模拟器已答：接受**（见第二节）
 2. v1 内核的 `strength10` 是不是真按比例混合曲线
 3. 触摸坐标在右侧栏里的映射准不准（滑杆是唯一依赖 x 的控件）
 4. 半透明面板在取景上的观感
@@ -27,7 +66,7 @@ V3 的三个方向里，**滤镜外置的协议**、**浮层结构**、**强度�
 
 ---
 
-## 三、真机验收清单
+## 四、真机验收清单
 
 > 前置：机身 **ILCE-7C / FW 2.00 / `39119_05.2021111501`**，**整盘备份**做过。
 > 每次换文件都要 **拔电池 10 s 真断电**，冷启动后 **等 30 s – 1 min** 再操作。
@@ -42,6 +81,7 @@ V3 的三个方向里，**滤镜外置的协议**、**浮层结构**、**强度�
    ```
    v3 pkg=/setting/zvc/look-package.bin count=18 digest=5c6715ff rc=0
    ```
+   （模拟器上已得到同样的一行，见第二节）
 4. 读 `/setting/zvc/look-manifest.txt`，期望首行 `ZV3 1 18 5c6715ff` + 18 行档位
 5. 读 `/setting/zvc/look-package.bin`（或 `/tmp_bt/a7c-v3/manifest.txt`），确认与主机上的包一致
 
@@ -72,7 +112,7 @@ V3 的三个方向里，**滤镜外置的协议**、**浮层结构**、**强度�
 
 ---
 
-## 四、故障对照
+## 五、故障对照
 
 | 现象 | 先看这个 |
 | --- | --- |
@@ -83,8 +123,10 @@ V3 的三个方向里，**滤镜外置的协议**、**浮层结构**、**强度�
 | 强度没反应 | 内核是不是 v1 版本（v1 的 strength 位在 bit24–27）；v2 内核改过 `FD_ADJ` |
 | 滑杆位置不准 | 触摸 x 映射；滑杆是唯一依赖 x 的控件，其余控件只看 y |
 | 整机卡死 | 拔电池 10 s；这通常发生在开机 30 s 内乱按（MENU / 戳屏） |
+| **开机脚本只跑了一半** | 装载器必须自己退出（旧版本 `b .` 死循环会把脚本挂住），看 `v3 loader rc=` 有没有打印 |
+| **注入器返回 -96** | 冻结 im.elf 线程的 2 s 预算不够（慢机 / 模拟器）；看 `FREEZE ... elapsed_ms` |
 
-## 五、想换滤镜怎么办
+## 六、想换滤镜怎么办
 
 1. 主机改包：`python tools/v3_package.py from-bundle <上游包>.bin packages/my.bin`
    （上游包必须是 ZVLOOK01 **v1**；v2/coef24 的包这版内核不收）

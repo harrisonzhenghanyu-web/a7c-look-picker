@@ -403,9 +403,15 @@ int v3_main(unsigned long *sp) {
     return 0;
 }
 
+/* The camera shell waits for the loader to terminate. Spinning here would
+ * wedge every caller: the boot script never reaches its next step and an
+ * interactive shell blocks forever. Leave through the kernel instead so the
+ * caller gets the real return code. */
 __attribute__((naked, noreturn)) void _start(void) {
     __asm__ volatile(
         "mov r0, sp\n"
         "bl  v3_main\n"
+        "mov r7, #1\n"          /* SYS_exit */
+        "svc #0\n"
         "b   .\n");
 }

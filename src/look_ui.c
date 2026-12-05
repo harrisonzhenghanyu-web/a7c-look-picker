@@ -84,6 +84,9 @@ static int apply_look(int slot, int strength10) {
 
 #define MANIFEST_PATH "/tmp_bt/a7c-v3/manifest.txt"
 #define MANIFEST_ALT  "/tmp_bt/manifest-v3.txt"
+/* Last resort: the loader also keeps a copy on the persistent partition, so the
+ * names survive a /tmp_bt that is mounted (or replaced) after the loader ran. */
+#define MANIFEST_KEEP "/setting/zvc/look-manifest.txt"
 #define STRENGTH_PATH "/setting/zvc/look-strength.txt"
 #define TRACE_PATH    "/setting/zvc/v3/touch.log"
 
@@ -190,7 +193,8 @@ static void load_manifest(void) {
     memset(manifest_ids, 0, sizeof manifest_ids);
     memset(manifest_names, 0, sizeof manifest_names);
     if (read_small(MANIFEST_PATH, buf, (int)sizeof buf) <= 0 &&
-        read_small(MANIFEST_ALT, buf, (int)sizeof buf) <= 0)
+        read_small(MANIFEST_ALT, buf, (int)sizeof buf) <= 0 &&
+        read_small(MANIFEST_KEEP, buf, (int)sizeof buf) <= 0)
         return;
 
     char *line = buf;
