@@ -371,6 +371,23 @@ md5 `e8b8a8362db53932b7ad9fb4d90970f8`）。
 装机记录：`a7c-look-v3.so` 13472 B md5 `40067b956bd7f849480abb31cd5568c1`，
 `look-package.bin` = `default-18-film.bin` md5 `9f680424a77fc0099733b8392ff2ad37`，
 `/setting/zvc/packs/` 下七套包全部 md5 回读一致。
+### 7.8 收尾核对（只读，2026-12-06）
+
+`tools/verify_body.py` 把机身现状逐条读回来：
+
+| 检查项 | 机身实际 |
+| --- | --- |
+| `load.log` 最后一行 | `v3 pkg=/setting/zvc/look-package.bin count=18 digest=c58dd4af fcrc=5c6715ff rc=0` |
+| 清单首行 | `ZV3 1 18 c58dd4af` |
+| 清单 18 行档名 | FL / FL2 / FL3 / IN / PT / Provia / Classic Chrome / Classic Neg. / Reala Ace / Nostalgic Neg. / Acros / GR Positive Film / GR Negative Film / Leica M9 Standard / Kodak Portra 400 / Kodak Gold 200 / Kodak 2383 / CineStill 800T |
+| `active` | `/setting/zvc/look-package.bin` |
+| `look-strength.txt` | 98 B = 18 行；slot 8 是 8（80%），其余 10 —— 强度按档记忆落盘正常 |
+| `/setting/zvc/packs/` | 七套包齐在，模式全 644 |
+| 脚本 / 装载器 / 注入器 | `zvc-boot.sh` `zvc_v3_loader` `a7c-look-guard.elf` 全 755 |
+| `a7c-look-v3.so` / `look-package.bin` / `active` | 全 644 |
+
+机身现在不需要再动。**换包**只需改 `active` 指针指向 `/setting/zvc/packs/`
+里的某个包再冷启动（内核目录一提交就封，必须冷启动）。
 
 剩下没验的只有"滤镜对画面的实际影响"和"强度是否真按比例混合曲线"——
 这两条要拔掉 USB 看取景画面，插着 USB 时机身不换色（service mode 挂起取景）。
