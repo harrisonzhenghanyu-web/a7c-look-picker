@@ -1,0 +1,107 @@
+# 给 AI 的交接说明（α7C LOOK Picker V3）
+
+> 写给下一个接手这个仓库的 AI。读完这一份应该能直接动手，不用再问背景。
+> 人类版说明见 `README.md`，协议见 `docs/`，验收清单见 `docs/04-verified.md`。
+
+## 一、这是什么
+
+给 **Sony ILCE-7C（α7C，FW 2.00，`39119_05.2021111501`）** 做的机内 LOOK 选择器。
+长按 MENU 2 秒唤出浮层，点一行换 look，可调强度。
+
+V3 是第三代，V2 已放弃（V2 仓库在同级的 `a7c-look-picker`，只读参考）。
+
+V3 相对 V2 的三处改动：
+
+| | V2 | V3 |
+| --- | --- | --- |
+| 滤镜在哪 | 烤在生成好的 `zvc_all_sel1.elf` 里 | 外部 ZVLOOK01 包 + 机内运行时装载器 |
+| 档名在哪 | 编译进 `look_menu.c` 的静态表 | 装载器写的清单，浮层运行时读 |
+| 浮层 | 左侧 152 px 竖条，7 行/页，三个"关闭 LOOK" | 右侧 244 px 玻璃栏，6 行/页，唯一 LOOK 开关，强度条 |
+
+## 二、硬事实（不许"优化"掉）
+
+- **机型/固件唯一**：ILCE-7C / FW 2.00 / `39119_05.2021111501`。五个地址硬编码。
+  **不要建议用户升 2.03。**
+- **没有救砖通道**。写坏 eMMC 大概率返厂。
+- **用 v1 内核**（`vendor/zvc_fl4.ko`，14252 B，V2 实机验证过的那个）。
+  **不要用 V2.3 那套 v2 内核**（coef24 / 2096 B 包）——它在真机上失败过。
+- 换 `.so` 或换滤镜包必须**拔电池 10 s 真断电**，只拨电源开关不复位 SoC。
+- 开机后约 37 s 才轮到 boot 脚本换 loader；**冷启动后等 30 s–1 min 再操作**，
+  早按 MENU / 猛戳屏幕会把整机冻死（发生过一次）。
+- 触摸面板首次响应需**半按快门**激活；loader 只在 `dlopen` 时点火，
+  所以开机后要**轻触屏幕一次**，再长按 MENU 2 s。
+- 插着 USB 时相机在 service mode，取景被挂起，**看不到颜色变化**（点选是生效的）。
+- `setTerminalEnable`（ProductInfo 0x00f1）在本机永远失败。
+  **一律走 FileControl（0xff01）**，装机工具已经这么写了。
+
+## 三、内核协议（最容易搞错的部分）
+
+包里的 `slot_idx` 是 **0 起始**；`FD_APPLY` 的 r2 是 **1 起始**（0 = 关闭）。
+这两套编号搞混 = 档位整体错位一位。
+
+```
+FD_CATALOG(0, count)            开始暂存
+FD_LOAD(&packet, 2048) × count slot_idx = 0..count-1，一个都不能少
+FD_CATALOG(digest, 0x100)       提交
+FD_APPLY(packed, slot+1)        选档（0 = 关）
+```
+
+- `FD_APPLY` 的 **r1 是值不是指针**；传指针会被内核静默拒掉（`packed>>28 != 0` → `-22`）。
+- 调整字：bit0-4 对比 / 5-9 饱和 / 10-14 高光 / 15-19 阴影 / 20-23 褪色 / **24-27 强度 1..10**，
+  bit28-31 必须为 0。
+- 提交前必须把 count 个槽**全部**灌满，否则提交失败。
+
+## 四、常用命令
+
+```powershell
+$env:A6400_REPO="C:\Users\z\Documents\ChatGPT\A7C刷机\source-archive\A6400-Extra-Menu-main"
+$env:A7C_ROOT="C:\Users\z\Documents\ChatGPT\A7C刷机"
+$env:A7C_TOOLKIT_HOST="C:\Users\z\a7c-work\zv-e10-toolkit-main\linux\host"
+cd D:\A7C项目开发\a7c-look-v3
+```
+
+| 目的 | 命令 |
+| --- | --- |
+| 编译全部产物 | `python src\build_v3.py` |
+| 检查滤镜包 | `python tools\v3_package.py inspect packages\default-18.bin` |
+| 生成包（从 V2 ELF 提取） | `python tools\v3_package.py from-elf <elf> out.bin --names packages\names-default-18.tsv` |
+| 版式几何自检 | `python tools\check_layout.py` |
+| 状态机单测 | `gcc -std=c11 -Wall -Wextra -Werror -o /tmp/t tests/test_look_menu.c src/look_menu.c && /tmp/t`（WSL 里能跑） |
+| 装机 | `python tools\deploy_v3.py`（一个 FileControl 会话写完 + 回读校验） |
+| 装/停开机钩子 | `python tools\install_hook_fileonly.py` / `remove_hook_fileonly.py` |
+| 读机上任意文件 | `python tools\read_one.py /setting/zvc/load.log` |
+
+**流程铁律**：写完立刻读回校验 → 拔 USB + 拔电池 10 s → 开机等 30 s–1 min →
+半按快门 → 轻触屏幕 → 长按 MENU 2 s 验证。
+
+## 五、现在的状态
+
+**已完成（离线）**：目录拆分、装载器、浮层、强度、单开关、构建链、包工具、
+几何自检、58 项状态机单测、文档。
+
+**没做（按优先级）**：
+
+1. **真机验收**（`docs/04-verified.md` 的 A/B/C/D 四段）——最高优先级，
+   尤其"v1 内核到底吃不吃这个包"和"强度是不是真按比例混合"。
+2. **SD 卡导入**：协议就位，缺读卡桥接（`libInfraFsys.so` ABI 要自己核验）。
+3. **转盘/方向键导航**、**字号层次**（`GEN_Label` 的颜色是资源 id，只有一档）。
+4. **多包并存**：现在 `active` 指一个包；想做多包热切换需要内核的 hot-bank 分支
+   （`ZVC_CATALOG_HOT_*`），v1 内核没验证过。
+
+## 六、已知坑速查
+
+1. 触摸面板的**首触**要被吞掉：抬起分支必须**无条件**置 `touch_ready`，
+   否则整个界面"完全点不动"。
+2. 按钮命中**只看 y**，别用矩形。V1.x 死过一次（x≈85–112 落在右半边）。
+   滑杆是唯一依赖 x 的控件，因为它是连续量。
+3. `GEN_Label` 必须先写属性块（`+0x2b4` 的 6 个 u32），否则字体指针是空的，
+   `setTextDirect` 直接崩。
+4. 心跳靠偷 vtable：必须校验原 `vtable[32]` 还是 `onAnimate`，否则放弃（返回 -6）。
+5. tick 里限速 15 ms，190 线程的相机扛不住更密的重绘。
+6. 写 `/proc/*` 经 FileControl 一律 0 字节；判断状态读 `/setting/zvc/*.log`。
+7. 每次 FileControl 会话结束设备会掉，**必须重新拔插 USB**。
+8. 字符必须是 UTF-8 源文件 + 简体中文；`strlen` 判断别踩中文宽度。
+
+## 七、许可
+
+见 `NOTICE`。整仓 **禁止商用**（PolyForm Noncommercial 1.0.0）。

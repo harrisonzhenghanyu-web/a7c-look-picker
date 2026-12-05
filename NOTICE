@@ -1,0 +1,63 @@
+a7c-look-v3
+Copyright 2026 a7c-look-v3 contributors
+
+本專案新增的程式與文件依 PolyForm Noncommercial License 1.0.0 提供，正式條款見 LICENSE。
+僅供非商業用途。本專案建立在下列上游之上，所有權與授權各自歸屬原專案。
+
+── 上游一：A6400 Extra-Menu（RAM loader 注入機制）─────────────────────
+Required Notice: Copyright 2026 A6400 Extra-Menu contributors.
+https://github.com/PCIEARIA/A6400-Extra-Menu
+授權：PolyForm Noncommercial 1.0.0（LICENSE 即取自該專案）
+取用部分：native_ui_load_guard.c / native_ui_load_payload.c /
+          native_start.S / native_ui_trampoline.S / native_ui_payload.ld
+本專案對其做的改動：payload 入口符號改為 a7c_look_attach_v1、目標模組路徑
+改為 /tmp_bt/a7c-look-v3.so、五個 runtime 位址換成 ILCE-7C FW 2.00 的值。
+a7c-look-guard.elf 與該專案發布包內同名檔案逐位元組相同，
+為便於一鍵安裝隨本倉庫 vendor/ 目錄一併分發（未修改）。
+
+── 上游二：ZV-E10-Custom-LUT（內核側與控制協定）──────────────────────
+Copyright (c) 2026 dino2048
+https://github.com/dino2048/ZV-E10-Custom-LUT
+授權：MIT
+取用部分：FD_* 控制協定語意、zvc_pack_adjust 位佈局、ZVLOOK01 濾鏡包格式、
+          18 檔目錄與槽位命名、α7C 內核模組 zvc_fl4_a7c.ko 之移植
+本倉庫 vendor/zvc_fl4.ko 即該移植件（V2 實機驗證過的 v1 版本），
+依 MIT 授權轉授，保留下列完整聲明。
+完整 MIT 聲明：
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+── 上游三：sony-a6400-research ────────────────────────────────────────
+Copyright (c) 2026 ivica00
+https://github.com/ivica00/sony-a6400-research
+授權：MIT（部分研究元件，經由上游一間接取用）
+
+── 參考專案（僅閱讀，未複製程式碼）────────────────────────────────────
+本專案在設計 V3 的外部濾鏡包格式、強度編碼與側欄 UI 時，閱讀了下列兩個
+公開專案的**文件與公開的格式描述**，以核對 ZVLOOK01 格式、FD_APPLY 的強度
+位定義與 SD 讀卡橋接的已知限制。**未複製其程式碼，未使用其二進位產物。**
+
+  https://github.com/waisiwei17/sony-a7c-open-plugin
+      （PolyForm Noncommercial 1.0.0；其 LookPicker.mod 的玻璃側欄與
+        6 軸微調、ZVLOOK01 打包器為設計參考）
+  https://github.com/huannanfeng/a7c-203-look-kit
+      （MIT；其 v11i 浮層版式與強度滑條為設計參考）
+
+若後續引用或移植上述專案的程式碼，必須先核對其對應檔案的授權並保留出處。
+
+── 商標 ─────────────────────────────────────────────────────────────
+Sony、α7C、ILCE-7C 為 Sony Corporation 商標。本專案與 Sony 無關，
+未經其授權或認可。修改相機記憶體內容可能導致裝置無法使用且無官方恢復途徑。
