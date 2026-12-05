@@ -44,6 +44,7 @@
 #define ROW_H     46
 #define PREV_Y0  382
 #define PREV_Y1  406
+#define PAGER_DIV_Y 406
 #define NEXT_Y0  406
 #define NEXT_Y1  430
 #define DIV2_Y   430

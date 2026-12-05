@@ -176,7 +176,7 @@ def main() -> int:
         # panel (translucent dark glass) + 1 px seam
         blend(img, (RAIL_X0, 0, RAIL_X1, 480), pal["RAIL"])
         blend(img, (d["EDGE_X"], 0, d["EDGE_X"] + 1, 480), pal["RAIL_EDGE"])
-        for dy in ("DIV1_Y", "DIV2_Y"):
+        for dy in ("DIV1_Y", "PAGER_DIV_Y", "DIV2_Y"):
             blend(img, (INNER_X0, d[dy], INNER_X1, d[dy] + 1), pal["DIV"])
 
         # header + close

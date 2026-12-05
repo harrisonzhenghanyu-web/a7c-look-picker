@@ -103,7 +103,8 @@ static int manifest_count;
 
 static struct {
     void *system, *keys, *layer, *ticker, *ticker_layer;
-    void *rail, *rail_edge, *div1, *div2, *close_btn, *row_bg, *row_accent;
+    void *rail, *rail_edge, *div1, *div2, *div_pager, *close_btn, *row_bg,
+           *row_accent;
     void *prev_btn, *next_btn, *toggle_btn, *minus_btn, *plus_btn, *str_bar;
     void *segs[TRACK_SEGS];
     void *labels[LOOK_ROWS + 10];
@@ -468,6 +469,8 @@ static void draw(void) {
     ui.set_text(ui.labels[LBL_PREV], "上一页");
     place(ui.next_btn, 0, RAIL_X0, NEXT_Y0, RAIL_X1 - RAIL_X0, NEXT_Y1 - NEXT_Y0);
     ui.set_color(ui.next_btn, m->zone == LZ_NEXT ? C_BTN_DOWN : C_BTN);
+    place(ui.div_pager, 0, INNER_X0, PAGER_DIV_Y, INNER_X1 - INNER_X0, 1);
+    ui.set_color(ui.div_pager, C_DIV);
     place(ui.labels[LBL_NEXT], 1, INNER_X0, NEXT_Y0 + 2, 120, 24);
     ui.set_text(ui.labels[LBL_NEXT], "下一页");
 
@@ -573,11 +576,14 @@ int a7c_look_attach_v1(void *system, unsigned tid) {
     ui.row_accent = make(0);
     ui.prev_btn = make(0);
     ui.next_btn = make(0);
+    /* after the two pager buttons: the separator has to sit on top of them */
+    ui.div_pager = make(0);
     ui.toggle_btn = make(0);
     ui.minus_btn = make(0);
     ui.plus_btn = make(0);
     ui.str_bar = make(0);
-    if (!ui.rail || !ui.rail_edge || !ui.div1 || !ui.div2 || !ui.close_btn ||
+    if (!ui.rail || !ui.rail_edge || !ui.div1 || !ui.div2 || !ui.div_pager ||
+        !ui.close_btn ||
         !ui.row_bg || !ui.row_accent || !ui.prev_btn || !ui.next_btn ||
         !ui.toggle_btn || !ui.minus_btn || !ui.plus_btn || !ui.str_bar) return -5;
     for (int i = 0; i < TRACK_SEGS; i++) {

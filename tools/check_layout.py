@@ -38,7 +38,8 @@ def parse_defines(text: str) -> dict:
 def main() -> int:
     d = parse_defines(HEADER.read_text(encoding="utf-8"))
     need = ["RAIL_X0", "RAIL_X1", "INNER_X0", "INNER_X1", "EDGE_X", "LIST_Y0",
-            "ROW_STEP", "ROW_H", "PREV_Y0", "PREV_Y1", "NEXT_Y0", "NEXT_Y1",
+            "ROW_STEP", "ROW_H", "PREV_Y0", "PREV_Y1", "PAGER_DIV_Y",
+            "NEXT_Y0", "NEXT_Y1",
             "TOGGLE_Y0", "TOGGLE_Y1", "MINUS_X0", "MINUS_X1", "PLUS_X0",
             "PLUS_X1", "TRACK_X0", "TRACK_X1", "TRACK_Y0", "TRACK_Y1",
             "TRACK_SEGS", "SEG_H", "STR_BAR_X0", "STR_BAR_X1", "STR_BAR_Y0",
@@ -85,6 +86,8 @@ def main() -> int:
         errors.append("row height leaves no gap between rows")
     if d["ROW_H"] < 40:
         errors.append(f"rows are {d['ROW_H']} px tall, too small for a finger")
+    if d["PAGER_DIV_Y"] != d["PREV_Y1"] or d["PAGER_DIV_Y"] != d["NEXT_Y0"]:
+        errors.append("the pager separator must sit between the two pager buttons")
     if d["CLOSE_X1"] > d["INNER_X1"] or d["CLOSE_X0"] < d["INNER_X0"]:
         errors.append("the close button leaves the padded area")
     if d["ROW_X0"] < d["RAIL_X0"] or d["ROW_X1"] > d["RAIL_X1"]:
@@ -120,7 +123,8 @@ def main() -> int:
     print(f"  rows        {d['LOOK_ROWS']} visible, {d['ROW_H']} px tall, "
           f"step {d['ROW_STEP']} px, list {d['LIST_Y0']}.."
           f"{d['LIST_Y0'] + d['LOOK_ROWS'] * d['ROW_STEP']}")
-    print(f"  pager       {d['PREV_Y0']}..{d['PREV_Y1']} / {d['NEXT_Y0']}..{d['NEXT_Y1']}")
+    print(f"  pager       {d['PREV_Y0']}..{d['PREV_Y1']} / {d['NEXT_Y0']}..{d['NEXT_Y1']} "
+          f"(separator at {d['PAGER_DIV_Y']})")
     print(f"  toggle      {d['TOGGLE_Y0']}..{d['TOGGLE_Y1']}")
     print(f"  strength    bar {d['STR_BAR_X0']}..{d['STR_BAR_X1']} "
           f"x {d['STR_BAR_Y0']}..{d['STR_BAR_Y1']}, track {d['TRACK_X0']}..{d['TRACK_X1']} "
