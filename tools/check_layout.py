@@ -48,7 +48,8 @@ def main() -> int:
             "CLOSE_HIT_X0", "CLOSE_HIT_X1", "CLOSE_HIT_Y0", "CLOSE_HIT_Y1",
             "TITLE_W", "MINUS_HIT_X0", "MINUS_HIT_X1", "TRACK_HIT_X0",
             "TRACK_HIT_X1", "PLUS_HIT_X0", "PLUS_HIT_X1",
-            "ROW_X0", "ROW_X1"]
+            "TOGGLE_X0", "TOGGLE_X1", "TOGGLE_HIT_Y0", "TOGGLE_HIT_Y1",
+            "NEXT_HIT_Y1", "ROW_X0", "ROW_X1"]
     missing = [n for n in need if n not in d]
     if missing:
         print("missing defines:", missing)
@@ -132,6 +133,21 @@ def main() -> int:
         errors.append("two strength targets overlap")
     if d["MINUS_HIT_X0"] < d["STR_BAR_X0"] or d["PLUS_HIT_X1"] > 640:
         errors.append("a strength target leaves the frame")
+
+    # the LOOK switch: a pill of its own, and the pager must not steal
+    # its lower edge
+    if d["TOGGLE_X0"] < d["INNER_X0"] or d["TOGGLE_X1"] > d["INNER_X1"]:
+        errors.append("the LOOK switch leaves the padded area")
+    if d["TOGGLE_HIT_Y0"] < d["NEXT_Y1"] - 2 or d["TOGGLE_HIT_Y1"] > 480:
+        errors.append("the LOOK switch target is out of place")
+    if d["NEXT_HIT_Y1"] > d["TOGGLE_HIT_Y0"]:
+        errors.append("the pager and the LOOK switch fight over the same pixels")
+    if d["TOGGLE_Y1"] - d["TOGGLE_Y0"] < 40:
+        errors.append("the LOOK switch is too small for a finger")
+    if d["CLOSE_X1"] - d["CLOSE_X0"] < 80 or d["CLOSE_Y1"] - d["CLOSE_Y0"] < 32:
+        errors.append("the close button is too small for a finger")
+    if d["STR_BAR_Y1"] - d["STR_BAR_Y0"] < 48:
+        errors.append("the strength bar is too thin for a finger")
 
     if errors:
         print("layout problems:")

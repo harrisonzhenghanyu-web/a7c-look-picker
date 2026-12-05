@@ -443,10 +443,10 @@ static void draw(void) {
           STR_BAR_Y1 - STR_BAR_Y0);
     ui.set_color(ui.str_bar, C_RAIL);
 
-    place(ui.labels[LBL_STR], 1, STR_LBL_X, STR_BAR_Y0 + 10, 44, 24);
+    place(ui.labels[LBL_STR], 1, STR_LBL_X, STR_BAR_Y0 + 14, 40, 24);
     ui.set_text(ui.labels[LBL_STR], "强度");
     snprintf(ui.texts[LBL_VALUE], sizeof ui.texts[LBL_VALUE], "%d%%", strength * 10);
-    place(ui.labels[LBL_VALUE], 1, STR_VAL_X, STR_BAR_Y0 + 10, 48, 24);
+    place(ui.labels[LBL_VALUE], 1, STR_VAL_X, STR_BAR_Y0 + 14, 40, 24);
     ui.set_text(ui.labels[LBL_VALUE], ui.texts[LBL_VALUE]);
 
     place(ui.minus_btn, 0, MINUS_X0, TRACK_Y0, MINUS_X1 - MINUS_X0,
@@ -462,15 +462,17 @@ static void draw(void) {
     int seg_w = (TRACK_X1 - TRACK_X0) / TRACK_SEGS;
     for (int i = 0; i < TRACK_SEGS; i++) {
         int x = TRACK_X0 + i * seg_w;
-        place(ui.segs[i], 0, x, TRACK_Y0 + 11, seg_w - 2, SEG_H);
+        place(ui.segs[i], 0, x, TRACK_Y0 + (TRACK_Y1 - TRACK_Y0 - SEG_H) / 2,
+              seg_w - 2, SEG_H);
         ui.set_color(ui.segs[i], (i + 1) <= strength ? C_SEG : C_SEG_OFF);
     }
 
     /* the single LOOK switch: off keeps the current pick so it can come back */
-    place(ui.toggle_btn, 0, RAIL_X0, TOGGLE_Y0, RAIL_X1 - RAIL_X0, TOGGLE_Y1 - TOGGLE_Y0);
+    place(ui.toggle_btn, 0, TOGGLE_X0, TOGGLE_Y0, TOGGLE_X1 - TOGGLE_X0,
+          TOGGLE_Y1 - TOGGLE_Y0);
     ui.set_color(ui.toggle_btn, m->sel > 0 ? C_TOGGLE_ON :
                                     (m->zone == LZ_TOGGLE ? C_BTN_DOWN : C_TOGGLE_OFF));
-    place(ui.labels[LBL_TOGGLE], 1, INNER_X0, TOGGLE_Y0 + 4, 160, 24);
+    place(ui.labels[LBL_TOGGLE], 1, TOGGLE_X0 + 12, TOGGLE_Y0 + 10, 200, 24);
     ui.set_text(ui.labels[LBL_TOGGLE], m->sel > 0 ? "LOOK 开" : "LOOK 关");
 
 }

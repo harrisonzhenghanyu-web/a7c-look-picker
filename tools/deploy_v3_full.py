@@ -52,6 +52,10 @@ VERSION = "39119_05.2021111501"
 ACTIVE = DEST + "/active"
 PACKAGE_REMOTE = DEST + "/look-package.bin"
 DEFAULT_PACKAGE = "packages/default-18.bin"
+# Every pack also goes onto the body, so a later switch needs nothing but
+# a new pointer and a cold boot. The kernel seals the catalogue at boot,
+# so only one pack can be live at a time.
+PACKS_DIR = DEST + "/packs"
 
 BASE_FILES = [
     ("vendor/zvc_fl4.ko", DEST + "/zvc_fl4.ko"),
@@ -97,8 +101,44 @@ NEED_644 = [
 ]
 
 
+def all_packages():
+    """Every pack we ship, newest first: the active one and the upstream
+    """
+    packs = [ROOT / "packages" / "default-18.bin"]
+    upstream = ROOT / "packages" / "upstream"
+    if upstream.is_dir():
+        packs += sorted(upstream.glob("*.bin"))
+    return packs
+
+
 def md5(data: bytes) -> str:
     return hashlib.md5(data).hexdigest()
+
+
+ZONE_NAMES = {0: "NONE", 1: "ROW", 2: "PREV", 3: "NEXT", 4: "TRACK",
+              5: "MINUS", 6: "PLUS", 7: "TOGGLE", 8: "CLOSE"}
+
+
+def summarise_touch(data: bytes) -> None:
+    """Zone histogram of the trace: which controls the finger actually hit."""
+    lines = data.decode("utf-8", "replace").splitlines()
+    new = [l for l in lines if " z0=" in l]
+    hist = {}
+    strengths = {}
+    counts = {}
+    for line in new:
+        parts = dict(kv.split("=", 1) for kv in line.split() if "=" in kv)
+        if "z" in parts:
+            name = ZONE_NAMES.get(int(parts["z"]), parts["z"])
+            hist[name] = hist.get(name, 0) + 1
+        if "str" in parts:
+            strengths[parts["str"]] = strengths.get(parts["str"], 0) + 1
+        if "n" in parts:
+            counts[parts["n"]] = counts.get(parts["n"], 0) + 1
+    print("     lines: %d total, %d in the current format" % (len(lines), len(new)))
+    print("     hits:", hist)
+    print("     strength values:", sorted(strengths.items(), key=lambda kv: int(kv[0])))
+    print("     manifest look count:", counts)
 
 
 def read_remote(camera, path):
@@ -133,6 +173,7 @@ def complete(camera):
             keep = evidence_dir / "touch-log-pre-v3.txt"
             keep.write_bytes(data)
             print("     -> %s" % keep)
+            summarise_touch(data)
         if as_text:
             text = data.decode("utf-8", "replace")
             for line in text.splitlines()[-25:]:
@@ -155,7 +196,10 @@ def complete(camera):
 
     # --- 3. write ------------------------------------------------------
     package = SELECTED
+    packs = all_packages()
     files = BASE_FILES + [(package, PACKAGE_REMOTE)]
+    files += [(str(p.relative_to(ROOT)).replace("\\", "/"),
+               PACKS_DIR + "/" + p.name) for p in packs]
     print("")
     print("step 3: write the V3 files")
     for src, dst in files:
@@ -218,7 +262,9 @@ def complete(camera):
             sh("chmod", "chmod 755 %s" % path)
         for path in NEED_644:
             sh("chmod", "chmod 644 %s" % path)
-        sh("mkdir", "mkdir -p %s/v3" % DEST)
+        for p in all_packages():
+            sh("chmod-pack", "chmod 644 %s/%s" % (PACKS_DIR, p.name))
+        sh("mkdir", "mkdir -p %s %s/v3" % (PACKS_DIR, DEST))
         sh("sync", "sync")
         sh("ls2", "ls -l %s/zvc-boot.sh %s/zvc_v3_loader %s/a7c-look-guard.elf %s/a7c-look-v3.so %s/look-package.bin"
            % (DEST, DEST, DEST, DEST, DEST))

@@ -308,6 +308,60 @@ int main(void) {
         }
     }
 
+    /* --- a sloppy aim still lands on the small controls ---------------- */
+    /* The body reports the contact point of the finger, and that point
+     * sits 10-25 px away from the spot the finger was aimed at (the error
+     * grows towards the screen edges). Every small control therefore has
+     * to swallow that error. */
+    {
+        static const int close_sloppy[][2] = {
+            {200, 8}, {200, 35}, {200, 52}, {160, 20}, {236, 20}
+        };
+        static const int toggle_sloppy[][2] = {
+            {100, 426}, {100, 451}, {100, 470}
+        };
+        static const int minus_sloppy[][2] = {{344, 445}, {373, 432}, {394, 460}};
+        static const int plus_sloppy[][2] = {{514, 445}, {545, 432}, {572, 460}};
+        size_t i;
+
+        for (i = 0; i < sizeof close_sloppy / sizeof close_sloppy[0]; i++) {
+            look_v3_init(&m, 18);
+            m.visible = 1;
+            look_v3_arm(&m);
+            look_v3_touch(&m, 1, close_sloppy[i][0], close_sloppy[i][1]);
+            CHECK(m.zone == LZ_CLOSE,
+                  "a sloppy tap %d,%d must still reach the close button, zone %d",
+                  close_sloppy[i][0], close_sloppy[i][1], m.zone);
+        }
+        for (i = 0; i < sizeof toggle_sloppy / sizeof toggle_sloppy[0]; i++) {
+            look_v3_init(&m, 18);
+            m.visible = 1;
+            look_v3_arm(&m);
+            look_v3_touch(&m, 1, toggle_sloppy[i][0], toggle_sloppy[i][1]);
+            CHECK(m.zone == LZ_TOGGLE,
+                  "a sloppy tap %d,%d must still reach the LOOK switch, zone %d",
+                  toggle_sloppy[i][0], toggle_sloppy[i][1], m.zone);
+        }
+        for (i = 0; i < sizeof minus_sloppy / sizeof minus_sloppy[0]; i++) {
+            look_v3_init(&m, 18);
+            m.visible = 1;
+            look_v3_arm(&m);
+            look_v3_touch(&m, 1, minus_sloppy[i][0], minus_sloppy[i][1]);
+            CHECK(m.zone == LZ_MINUS,
+                  "a sloppy tap %d,%d must still reach the minus button, zone %d",
+                  minus_sloppy[i][0], minus_sloppy[i][1], m.zone);
+        }
+        for (i = 0; i < sizeof plus_sloppy / sizeof plus_sloppy[0]; i++) {
+            look_v3_init(&m, 18);
+            m.visible = 1;
+            look_v3_arm(&m);
+            look_v3_touch(&m, 1, plus_sloppy[i][0], plus_sloppy[i][1]);
+            CHECK(m.zone == LZ_PLUS,
+                  "a sloppy tap %d,%d must still reach the plus button, zone %d",
+                  plus_sloppy[i][0], plus_sloppy[i][1], m.zone);
+        }
+    }
+
     /* --- MENU long press ----------------------------------------------- */
     look_v3_init(&m, 18);
     look_v3_hold(&m, 100, 0);                       /* the key is up */

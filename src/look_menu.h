@@ -40,7 +40,7 @@
 /* vertical layout (640x480 framebuffer) */
 #define TITLE_Y0   8
 #define TITLE_Y1   34
-#define TITLE_W    140
+#define TITLE_W    116
 #define CUR_Y0    42
 #define CUR_Y1    70
 #define DIV1_Y    74
@@ -54,9 +54,18 @@
 #define PAGER_DIV_Y 393
 #define NEXT_Y0  402
 #define NEXT_Y1  426
+/* the pager gives its last 2 px to the LOOK switch below it */
+#define NEXT_HIT_Y1 424
 #define DIV2_Y   430
-#define TOGGLE_Y0 434
-#define TOGGLE_Y1 472
+/* The LOOK switch is a pill of its own, 46 px tall, and its touch target
+ * reaches 4 px above it: at the bottom of the screen the finger reports
+ * a contact up to 25 px above the spot it was aimed at. */
+#define TOGGLE_Y0 428
+#define TOGGLE_Y1 474
+#define TOGGLE_X0 (INNER_X0)
+#define TOGGLE_X1 (INNER_X1)
+#define TOGGLE_HIT_Y0 424
+#define TOGGLE_HIT_Y1 474
 
 #define ROW_X0   (RAIL_X0 + 8)
 #define ROW_X1   (RAIL_X1 - 8)
@@ -74,47 +83,53 @@
  * rectangle. */
 #define TOUCH_SLOP 16
 
-/* The close button. Its hit area has to cover the whole label: with the
- * old numbers the right half of the two characters fell outside, and a tap
- * there did nothing at all. */
-#define CLOSE_X0 (INNER_X1 - 64)
+/* The close button.
+ *
+ * The first real session showed how far a finger lands from the spot it
+ * was aimed at: 10-25 px, and the error grows towards the screen edges
+ * (at the top the contact lands below the aim, at the bottom above it).
+ * The button is therefore drawn large (88x36) and its touch target spans
+ * the whole top right corner of the panel, so a sloppy aim still closes
+ * the picker. */
+#define CLOSE_X0 (INNER_X1 - 88)
 #define CLOSE_X1 (INNER_X1)
-#define CLOSE_Y0 8
-#define CLOSE_Y1 32
+#define CLOSE_Y0 4
+#define CLOSE_Y1 40
 #define CLOSE_TEXT_X (CLOSE_X0 + 8)
-#define CLOSE_TEXT_W 56
-/* the close button reaches to the panel edge and 16 px below the label, but
- * never over the title, which ends at INNER_X0 + TITLE_W */
+#define CLOSE_TEXT_W 72
+/* the target reaches to the panel edge and over the label, but never over
+ * the title, which ends at INNER_X0 + TITLE_W */
 #define CLOSE_HIT_X0 (CLOSE_X0 - 4)
 #define CLOSE_HIT_X1 (CLOSE_X1 + TOUCH_SLOP)
-#define CLOSE_HIT_Y0 (CLOSE_Y0)
+#define CLOSE_HIT_Y0 0
 #define CLOSE_HIT_Y1 (CLOSE_Y1 + TOUCH_SLOP)
 
 /* Strength bar: a floating control over the live view, outside the panel.
  * It is the only control that looks at x.
  *
- * The drawn rectangles sit inside their touch targets: the minus button is
- * 16 px wider on the left, the plus button 16 px wider on the right, and
- * the whole bar accepts a touch over its full height. */
+ * Everything here grew: the bar is 52 px tall, the minus and the plus are
+ * 46x42, and the track is 110 px wide (11 px per step). The bar accepts a
+ * touch over its whole height, so a vertical aiming error of 25 px still
+ * lands on the control the finger meant. */
 #define STR_BAR_X0 252
-#define STR_BAR_X1 556
-#define STR_BAR_Y0 424
-#define STR_BAR_Y1 468
+#define STR_BAR_X1 566
+#define STR_BAR_Y0 420
+#define STR_BAR_Y1 472
 #define STR_LBL_X  258
-#define STR_VAL_X  306
-#define MINUS_X0 366
-#define MINUS_X1 400
-#define TRACK_X0  404
-#define TRACK_X1  504
-#define PLUS_X0   508
-#define PLUS_X1   544
-#define TRACK_Y0  430
-#define TRACK_Y1  462
+#define STR_VAL_X  302
+#define MINUS_X0 350
+#define MINUS_X1 396
+#define TRACK_X0  400
+#define TRACK_X1  510
+#define PLUS_X0   514
+#define PLUS_X1   560
+#define TRACK_Y0  426
+#define TRACK_Y1  466
 #define TRACK_SEGS 10
-#define SEG_H     10
+#define SEG_H     12
 /* the touch targets: the minus reaches left of its rectangle, the plus
  * reaches right of its rectangle, the track keeps its own span */
-#define MINUS_HIT_X0 (MINUS_X0 - TOUCH_SLOP)
+#define MINUS_HIT_X0 (MINUS_X0 - 8)
 #define MINUS_HIT_X1 (TRACK_X0)
 #define TRACK_HIT_X0 (TRACK_X0)
 #define TRACK_HIT_X1 (TRACK_X1)
