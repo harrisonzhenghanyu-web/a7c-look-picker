@@ -46,15 +46,22 @@ static unsigned tap(struct look_v3 *m, int x, int y) {
 }
 
 static int row_y(int row) {
-    return LIST_Y0 + row * ROW_STEP + 4;
+    return LIST_Y0 + row * ROW_STEP + (ROW_H - 24) / 2;
 }
+
+/* Two touch areas: inside the panel, and on the live view next to it. */
+#define PANEL_X (RAIL_X0 + 20)
+#define VIEW_X  (RAIL_X1 + 40)
 
 int main(void) {
     struct look_v3 m;
 
     /* --- geometry ---------------------------------------------------- */
-    CHECK(RAIL_X0 == 396, "the rail must start at 396");
-    CHECK(RAIL_X1 == 640, "the rail must end at the frame edge");
+    CHECK(RAIL_X0 == 0, "the panel must start at the frame edge");
+    CHECK(RAIL_X1 == 244, "the panel must be 244 px wide");
+    CHECK(STR_BAR_X0 >= RAIL_X1, "the strength bar sits outside the panel");
+    CHECK(STR_BAR_X1 <= 640 && STR_BAR_Y1 <= 480,
+          "the strength bar must stay inside the frame");
     CHECK(LIST_Y0 + LOOK_ROWS * ROW_STEP <= PREV_Y0,
           "the list must not run into the pager");
 
@@ -66,52 +73,52 @@ int main(void) {
     CHECK(look_v3_page_count(&m) == 3, "18 looks fit on 3 pages of 6");
 
     /* --- row hit testing ---------------------------------------------- */
-    CHECK(look_v3_row_at(0, 18, 500, row_y(0)) == 0, "row 0");
-    CHECK(look_v3_row_at(0, 18, 500, row_y(5)) == 5, "row 5");
-    CHECK(look_v3_row_at(0, 18, 500, row_y(6)) == -1,
+    CHECK(look_v3_row_at(0, 18, PANEL_X, row_y(0)) == 0, "row 0");
+    CHECK(look_v3_row_at(0, 18, PANEL_X, row_y(5)) == 5, "row 5");
+    CHECK(look_v3_row_at(0, 18, PANEL_X, row_y(6)) == -1,
           "row 6 is past the visible list");
-    CHECK(look_v3_row_at(0, 18, 100, row_y(0)) == -1,
+    CHECK(look_v3_row_at(0, 18, VIEW_X, row_y(0)) == -1,
           "the viewfinder side never hits a row");
-    CHECK(look_v3_row_at(0, 3, 500, row_y(3)) == -1,
+    CHECK(look_v3_row_at(0, 3, PANEL_X, row_y(3)) == -1,
           "rows past the package size are not selectable");
-    CHECK(look_v3_row_at(6, 18, 500, row_y(0)) == 0,
+    CHECK(look_v3_row_at(6, 18, PANEL_X, row_y(0)) == 0,
           "the second page starts at index 6");
 
     /* --- the first touch is swallowed (panel wake) --------------------- */
     look_v3_init(&m, 18);
     m.visible = 1;
-    unsigned change = look_v3_touch(&m, 1, 500, row_y(1));
+    unsigned change = look_v3_touch(&m, 1, PANEL_X, row_y(1));
     CHECK((change & LOOK_APPLIED) == 0, "the first press must not select");
     CHECK(m.sel == 0, "still nothing selected");
-    look_v3_touch(&m, 0, 500, row_y(1));        /* release wakes the panel */
+    look_v3_touch(&m, 0, PANEL_X, row_y(1));        /* release wakes the panel */
 
     /* --- picking a look ------------------------------------------------ */
-    change = tap(&m, 500, row_y(2));
+    change = tap(&m, PANEL_X, row_y(2));
     CHECK((change & LOOK_APPLIED) != 0, "the pick must be reported");
     CHECK(m.sel == 3, "row 2 is slot 3, got %d", m.sel);
     CHECK(m.last == 3, "the last pick is remembered");
     CHECK(m.page == 0, "the page follows the selection");
 
     /* --- paging -------------------------------------------------------- */
-    change = tap(&m, 500, NEXT_Y0 + 4);
+    change = tap(&m, PANEL_X, NEXT_Y0 + 4);
     CHECK(m.page == 1, "next page, got %d", m.page);
     CHECK((change & LOOK_APPLIED) == 0, "paging must not change the look");
-    change = tap(&m, 500, PREV_Y0 + 4);
+    change = tap(&m, PANEL_X, PREV_Y0 + 4);
     CHECK(m.page == 0, "previous page, got %d", m.page);
-    tap(&m, 500, PREV_Y0 + 4);
+    tap(&m, PANEL_X, PREV_Y0 + 4);
     CHECK(m.page == 0, "the first page is the floor");
 
     /* --- there is exactly one way to switch the look off --------------- */
     look_v3_init(&m, 18);
     m.visible = 1;
     look_v3_touch(&m, 0, 0, 0);                 /* arm the panel */
-    tap(&m, 500, row_y(0));
+    tap(&m, PANEL_X, row_y(0));
     CHECK(m.sel == 1, "slot 1 selected");
-    change = tap(&m, 500, TOGGLE_Y0 + 4);
+    change = tap(&m, PANEL_X, TOGGLE_Y0 + 4);
     CHECK((change & LOOK_APPLIED) != 0, "the switch reports a change");
     CHECK(m.sel == 0, "the look is off");
     CHECK(m.last == 1, "the pick is kept so it can come back");
-    change = tap(&m, 500, TOGGLE_Y0 + 4);
+    change = tap(&m, PANEL_X, TOGGLE_Y0 + 4);
     CHECK(m.sel == 1, "the switch brings the same look back, got %d", m.sel);
 
     /* a list row never turns the look off: the list holds exactly the
@@ -121,25 +128,44 @@ int main(void) {
     m.visible = 1;
     look_v3_touch(&m, 0, 0, 0);
     for (int row = 0; row < LOOK_ROWS; row++) {
-        tap(&m, 500, row_y(row));
+        tap(&m, PANEL_X, row_y(row));
         CHECK(m.sel == row + 1, "row %d selects slot %d, got %d", row,
               row + 1, m.sel);
     }
+
+    /* --- the live view belongs to the camera --------------------------- */
+    /* Tapping the live view (to focus, for instance) must not reach any
+     * control of the panel or of the floating strength bar. */
+    look_v3_init(&m, 18);
+    m.visible = 1;
+    look_v3_touch(&m, 0, 0, 0);
+    tap(&m, PANEL_X, row_y(0));
+    CHECK(m.sel == 1, "slot 1 selected");
+    change = tap(&m, VIEW_X, TOGGLE_Y0 + 4);
+    CHECK((change & LOOK_APPLIED) == 0,
+          "a tap on the live view must not switch the look off");
+    CHECK(m.sel == 1, "the look is still on");
+    change = tap(&m, VIEW_X, NEXT_Y0 + 4);
+    CHECK(m.page == 0, "a tap on the live view must not page the list");
+    change = tap(&m, VIEW_X, TRACK_Y0 + 4);
+    CHECK((change & LOOK_STRENGTH) == 0,
+          "a tap on the live view must not change the strength");
+    CHECK(look_v3_strength(&m) == LOOK_STR_MAX, "the strength is untouched");
 
     /* --- strength ------------------------------------------------------ */
     look_v3_init(&m, 18);
     m.visible = 1;
     look_v3_touch(&m, 0, 0, 0);
-    tap(&m, 500, row_y(0));                       /* slot 1 */
-    change = tap(&m, 600, TRACK_Y0 + 4);           /* plus button */
+    tap(&m, PANEL_X, row_y(0));                       /* slot 1 */
+    change = tap(&m, PLUS_X0 + 4, TRACK_Y0 + 4);    /* plus button */
     CHECK((change & LOOK_STRENGTH) == 0, "plus at the top is clamped");
     CHECK(look_v3_strength(&m) == LOOK_STR_MAX, "strength stays at 100%%");
 
     look_v3_init(&m, 18);
     m.visible = 1;
     look_v3_touch(&m, 0, 0, 0);
-    tap(&m, 500, row_y(0));
-    change = tap(&m, 410, TRACK_Y0 + 4);           /* minus button */
+    tap(&m, PANEL_X, row_y(0));
+    change = tap(&m, MINUS_X0 + 4, TRACK_Y0 + 4);  /* minus button */
     CHECK((change & LOOK_STRENGTH) != 0, "minus changes the strength");
     CHECK(look_v3_strength(&m) == LOOK_STR_MAX - 1, "strength is 90%%");
 
@@ -155,7 +181,7 @@ int main(void) {
     look_v3_init(&m, 18);
     m.visible = 1;
     look_v3_touch(&m, 0, 0, 0);
-    tap(&m, 500, row_y(0));
+    tap(&m, PANEL_X, row_y(0));
     look_v3_touch(&m, 1, TRACK_X0 + 20, TRACK_Y0 + 4);
     CHECK(m.dragging == 1, "the track starts a drag");
     change = look_v3_drag(&m, TRACK_X1 - 10);
@@ -168,11 +194,11 @@ int main(void) {
     look_v3_init(&m, 18);
     m.visible = 1;
     look_v3_touch(&m, 0, 0, 0);
-    tap(&m, 500, row_y(0));
-    tap(&m, 410, TRACK_Y0 + 4);                   /* slot 1 down to 90% */
-    tap(&m, 500, row_y(1));                       /* slot 2 */
+    tap(&m, PANEL_X, row_y(0));
+    tap(&m, MINUS_X0 + 4, TRACK_Y0 + 4);          /* slot 1 down to 90% */
+    tap(&m, PANEL_X, row_y(1));                       /* slot 2 */
     CHECK(look_v3_strength(&m) == LOOK_STR_MAX, "slot 2 starts at 100%%");
-    tap(&m, 500, row_y(0));                       /* back to slot 1 */
+    tap(&m, PANEL_X, row_y(0));                       /* back to slot 1 */
     CHECK(look_v3_strength(&m) == LOOK_STR_MAX - 1,
           "slot 1 keeps its own strength, got %d", look_v3_strength(&m));
 
@@ -194,9 +220,9 @@ int main(void) {
     look_v3_init(&m, 18);
     m.visible = 1;
     look_v3_touch(&m, 0, 0, 0);
-    tap(&m, 500, row_y(0));
-    tap(&m, 500, NEXT_Y0 + 4);                    /* page 1 */
-    tap(&m, 500, row_y(1));                       /* slot 8 (page 1) */
+    tap(&m, PANEL_X, row_y(0));
+    tap(&m, PANEL_X, NEXT_Y0 + 4);                    /* page 1 */
+    tap(&m, PANEL_X, row_y(1));                       /* slot 8 (page 1) */
     look_v3_close(&m);
     m.visible = 1;
     look_v3_hold(&m, 100, 0);
@@ -209,9 +235,9 @@ int main(void) {
     m.visible = 1;
     look_v3_touch(&m, 0, 0, 0);
     CHECK(look_v3_page_count(&m) == 1, "3 looks fit on one page");
-    tap(&m, 500, row_y(2));
+    tap(&m, PANEL_X, row_y(2));
     CHECK(m.sel == 3, "slot 3 of a 3-look package");
-    CHECK(look_v3_row_at(0, 3, 500, row_y(3)) == -1, "no fourth row");
+    CHECK(look_v3_row_at(0, 3, PANEL_X, row_y(3)) == -1, "no fourth row");
 
     printf("%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;

@@ -1,18 +1,22 @@
 #ifndef A7C_LOOK_MENU_H
 #define A7C_LOOK_MENU_H
 
-/* V3 picker: state machine + rail geometry.
+/* V3.1 picker: state machine + panel geometry.
  *
  * Pure logic, no camera symbols: the same file compiles on the host so the
  * interaction rules can be exercised without a camera.
  *
  * V3 differs from V2 in three ways that matter here:
- *   - the panel lives on the right (rail), so the live view keeps 62% of the
- *     frame untouched;
- *   - "LOOK off" is a single switch at the bottom, not a list entry (V2 drew
- *     "关闭 Look" on every row past the last real look, which is where the
- *     three "关闭 LOOK" buttons came from);
- *   - every look carries its own strength (10%..100%).
+ *   - the panel lives on the left, so the live view keeps the right 62%
+ *     of the frame untouched;
+ *   - "LOOK off" is a single switch at the bottom, not a list entry (V2
+ *     drew "关闭 Look" on every row past the last real look, which is
+ *     where the three "关闭 LOOK" buttons came from);
+ *   - every look carries its own strength (10%..100%), and the strength
+ *     bar floats over the live view instead of living inside the panel.
+ *
+ * Flipping the panel back to the right is RAIL_X0 = 396, RAIL_X1 = 640 and
+ * EDGE_X = RAIL_X0; every other coordinate is derived from those three.
  */
 
 #define LOOK_MAX      18
@@ -20,12 +24,14 @@
 #define LOOK_STR_MIN  1
 #define LOOK_STR_MAX  10
 
-/* right rail */
-#define RAIL_X0 396
-#define RAIL_X1 640
+/* left panel */
+#define RAIL_X0 0
+#define RAIL_X1 244
 #define RAIL_PAD 16
 #define INNER_X0 (RAIL_X0 + RAIL_PAD)
 #define INNER_X1 (RAIL_X1 - RAIL_PAD)
+/* the 1 px seam between the panel and the live view */
+#define EDGE_X   (RAIL_X1 - 1)
 
 /* vertical layout (640x480 framebuffer) */
 #define TITLE_Y0   8
@@ -34,39 +40,42 @@
 #define CUR_Y1    70
 #define DIV1_Y    74
 #define LIST_Y0   82
-#define ROW_STEP  36
-#define ROW_H     32
-#define PREV_Y0  298
-#define PREV_Y1  326
-#define NEXT_Y0  326
-#define NEXT_Y1  354
-#define DIV2_Y   354
-#define STR_LBL_Y0 358
-#define STR_LBL_Y1 382
-#define TRACK_Y0 382
-#define TRACK_Y1 408
-#define DIV3_Y   408
-#define TOGGLE_Y0 412
-#define TOGGLE_Y1 446
-#define HINT_Y0  450
-#define HINT_Y1  474
+#define ROW_STEP  50
+#define ROW_H     46
+#define PREV_Y0  382
+#define PREV_Y1  406
+#define NEXT_Y0  406
+#define NEXT_Y1  430
+#define DIV2_Y   430
+#define TOGGLE_Y0 434
+#define TOGGLE_Y1 472
 
-#define ROW_X0   404
-#define ROW_X1   616
+#define ROW_X0   (RAIL_X0 + 8)
+#define ROW_X1   (RAIL_X1 - 8)
 #define ACCENT_W 4
-#define ROW_TEXT_X 418
+#define ROW_TEXT_X (ROW_X0 + ACCENT_W + 10)
 
-#define CLOSE_X0 552
-#define CLOSE_X1 624
+#define CLOSE_X0 (RAIL_X1 - 72)
+#define CLOSE_X1 (RAIL_X1 - 16)
 #define CLOSE_Y0 8
 #define CLOSE_Y1 32
 
-#define MINUS_X0 396
-#define MINUS_X1 436
-#define PLUS_X0  584
-#define PLUS_X1  624
-#define TRACK_X0 440
-#define TRACK_X1 580
+/* Strength bar: a floating control over the live view, outside the panel.
+ * It is the only control that looks at x. */
+#define STR_BAR_X0 252
+#define STR_BAR_X1 532
+#define STR_BAR_Y0 424
+#define STR_BAR_Y1 468
+#define STR_LBL_X  258
+#define STR_VAL_X  306
+#define MINUS_X0 362
+#define MINUS_X1 390
+#define TRACK_X0  394
+#define TRACK_X1  494
+#define PLUS_X0   498
+#define PLUS_X1   526
+#define TRACK_Y0  430
+#define TRACK_Y1  462
 #define TRACK_SEGS 10
 #define SEG_H     10
 

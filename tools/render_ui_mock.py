@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the V3 overlay mock-up on a captured frame.
+"""Render the V3.1 overlay mock-up on a captured frame.
 
 Geometry comes from src/look_menu.h, palette from src/look_ui.c, look names
 from the real package (packages/default-18.bin), so the picture cannot drift
@@ -29,7 +29,7 @@ def read_defines(path: Path) -> dict:
     """Read object-like #defines and evaluate integer expressions.
 
     Some macros are derived from others, e.g.
-        #define INNER_X0 (RAIL_X0 + RAIL_PAD)
+        #define ROW_TEXT_X (ROW_X0 + ACCENT_W + 10)
     so the values are resolved by a fixpoint loop instead of a plain regex.
     """
     raw = {}
@@ -89,7 +89,7 @@ def read_looks(package: Path) -> list:
 
 
 def make_bright_frame(path: Path) -> Path:
-    """Synthetic bright scene, so the translucency of the rail can be judged
+    """Synthetic bright scene, so the translucency of the panel can be judged
     against something lighter than the grey test pattern."""
     from PIL import Image
     img = Image.new("RGB", (640, 480))
@@ -171,11 +171,12 @@ def main() -> int:
         INNER_X0, INNER_X1 = d["INNER_X0"], d["INNER_X1"]
         rows = d["LOOK_ROWS"]
         top = page * rows
+        row_dy = (d["ROW_H"] - 24) // 2
 
-        # rail (translucent dark glass) + 1 px left edge
+        # panel (translucent dark glass) + 1 px seam
         blend(img, (RAIL_X0, 0, RAIL_X1, 480), pal["RAIL"])
-        blend(img, (RAIL_X0, 0, RAIL_X0 + 1, 480), pal["RAIL_EDGE"])
-        for dy in ("DIV1_Y", "DIV2_Y", "DIV3_Y"):
+        blend(img, (d["EDGE_X"], 0, d["EDGE_X"] + 1, 480), pal["RAIL_EDGE"])
+        for dy in ("DIV1_Y", "DIV2_Y"):
             blend(img, (INNER_X0, d[dy], INNER_X1, d[dy] + 1), pal["DIV"])
 
         # header + close
@@ -204,7 +205,7 @@ def main() -> int:
                 blend(img, (d["ROW_X0"], y, d["ROW_X1"], y + d["ROW_H"]), pal["ROW_SEL"])
                 blend(img, (d["ROW_X0"], y, d["ROW_X0"] + d["ACCENT_W"], y + d["ROW_H"]),
                       pal["ACCENT"])
-            text(img, (d["ROW_TEXT_X"], y + 4), looks[index][1], F, LABEL)
+            text(img, (d["ROW_TEXT_X"], y + row_dy), looks[index][1], F, LABEL)
 
         # paging
         blend(img, (RAIL_X0, d["PREV_Y0"], RAIL_X1, d["PREV_Y1"]), pal["BTN"])
@@ -212,37 +213,38 @@ def main() -> int:
         blend(img, (RAIL_X0, d["NEXT_Y0"], RAIL_X1, d["NEXT_Y1"]), pal["BTN"])
         text(img, (INNER_X0, d["NEXT_Y0"] + 2), "下一页", F, LABEL)
 
-        # strength: label, value, minus/plus, 10 segments
-        text(img, (INNER_X0, d["STR_LBL_Y0"]), "强度", F, LABEL)
-        text(img, (INNER_X1 - 56, d["STR_LBL_Y0"]), f"{strength * 10}%", F, LABEL)
-        blend(img, (400, d["TRACK_Y0"] + 2, 432, d["TRACK_Y0"] + 24), pal["BTN"])
-        text(img, (410, d["TRACK_Y0"] + 1), "-", F, LABEL)
-        blend(img, (588, d["TRACK_Y0"] + 2, 620, d["TRACK_Y0"] + 24), pal["BTN"])
-        text(img, (598, d["TRACK_Y0"] + 1), "+", F, LABEL)
+        # strength: a floating bar over the live view, outside the panel
+        blend(img, (d["STR_BAR_X0"], d["STR_BAR_Y0"], d["STR_BAR_X1"], d["STR_BAR_Y1"]),
+              pal["RAIL"])
+        text(img, (d["STR_LBL_X"], d["STR_BAR_Y0"] + 10), "强度", F, LABEL)
+        text(img, (d["STR_VAL_X"], d["STR_BAR_Y0"] + 10), f"{strength * 10}%", F, LABEL)
+        blend(img, (d["MINUS_X0"], d["TRACK_Y0"], d["MINUS_X1"], d["TRACK_Y1"]), pal["BTN"])
+        text(img, (d["MINUS_X0"] + 4, d["TRACK_Y0"] + 4), "-", F, LABEL)
+        blend(img, (d["PLUS_X0"], d["TRACK_Y0"], d["PLUS_X1"], d["TRACK_Y1"]), pal["BTN"])
+        text(img, (d["PLUS_X0"] + 4, d["TRACK_Y0"] + 4), "+", F, LABEL)
         seg_w = (d["TRACK_X1"] - d["TRACK_X0"]) // d["TRACK_SEGS"]
         for i in range(d["TRACK_SEGS"]):
             x = d["TRACK_X0"] + i * seg_w
             col = pal["SEG"] if (i + 1) <= strength else pal["SEG_OFF"]
-            blend(img, (x, d["TRACK_Y0"] + 8, x + seg_w - 2, d["TRACK_Y0"] + 8 + d["SEG_H"]), col)
+            blend(img, (x, d["TRACK_Y0"] + 11, x + seg_w - 2, d["TRACK_Y0"] + 11 + d["SEG_H"]),
+                  col)
 
         # the single LOOK switch
         blend(img, (RAIL_X0, d["TOGGLE_Y0"], RAIL_X1, d["TOGGLE_Y1"]),
               pal["TOGGLE_ON"] if look_on else pal["TOGGLE_OFF"])
-        text(img, (INNER_X0, d["TOGGLE_Y0"] + 4), "LOOK 开" if look_on else "LOOK 关",
+        text(img, (INNER_X0, d["TOGGLE_Y0"] + 6), "LOOK 开" if look_on else "LOOK 关",
              F, LABEL)
-        text(img, (INNER_X0, d["HINT_Y0"]), "长按 MENU 收起", F, LABEL)
 
         if annotate:
-            # Call-out boxes with the label in the empty live-view area, so
-            # nothing is written on top of the overlay itself.
+            # Call-out boxes with the label in the live view, so nothing is
+            # written on top of the overlay itself.
             draw = ImageDraw.Draw(img)
             cyan = (0, 226, 232, 255)
             chip_bg = (0, 20, 24, 210)
-            columns = (388, 272, 156)
+            columns = (636, 520, 404)
             taken = {c: [] for c in columns}
 
             def place_chip(x_right, y_want, label, leader_to=None):
-                # first column that still has a free slot next to the wanted y
                 for col in (x_right,) + tuple(c for c in columns if c != x_right):
                     used = taken[col]
                     for dy in (0, -19, 19, -38, 38, -57, 57, -76, 76, -95, 95):
@@ -258,32 +260,33 @@ def main() -> int:
                                        fill=chip_bg, outline=cyan)
                         draw.text((x, y), label, font=f_small, fill=cyan)
                         if leader_to is not None:
-                            draw.line([col + 3, y + 8, leader_to, y + 8], fill=cyan)
+                            draw.line([x - 3, y + 8, leader_to, y + 8], fill=cyan)
                         return
 
-            def box(x0, y0, x1, y1, label, x_right=388):
+            def box(x0, y0, x1, y1, label, x_right=636, chip_y=None):
                 draw.rectangle([x0, y0, x1, y1], outline=cyan, width=1)
-                place_chip(x_right, (y0 + y1) // 2 - 8, label, leader_to=x0)
+                y = chip_y if chip_y is not None else (y0 + y1) // 2 - 8
+                place_chip(x_right, y, label, leader_to=x1)
 
-            draw.line([RAIL_X0, 0, RAIL_X0, 479], fill=cyan, width=1)
-            # the controls first, the two areas last (they take the free slots)
+            draw.line([RAIL_X1, 0, RAIL_X1, 479], fill=cyan, width=1)
             box(INNER_X0, d["TITLE_Y0"], d["CLOSE_X0"] - 6, d["TITLE_Y1"], "标题")
             box(d["CLOSE_X0"], d["CLOSE_Y0"], d["CLOSE_X1"], d["CLOSE_Y1"], "收起")
             box(INNER_X0, d["CUR_Y0"], INNER_X1, d["CUR_Y1"], "当前项")
             box(d["ROW_X0"], d["LIST_Y0"], d["ROW_X1"],
-                d["LIST_Y0"] + (rows - 1) * d["ROW_STEP"] + d["ROW_H"], "列表 6 行")
-            box(RAIL_X0, d["PREV_Y0"], RAIL_X1, d["PREV_Y1"], "上一页")
-            box(RAIL_X0, d["NEXT_Y0"], RAIL_X1, d["NEXT_Y1"], "下一页")
-            box(INNER_X0, d["STR_LBL_Y0"], INNER_X1, d["STR_LBL_Y1"], "强度标签/数值")
-            box(d["TRACK_X0"], d["TRACK_Y0"] + 6, d["TRACK_X1"], d["TRACK_Y0"] + 20,
-                "滑杆 10 段")
-            box(396, d["TRACK_Y0"], 436, d["TRACK_Y1"], "- 按钮", x_right=272)
-            box(584, d["TRACK_Y0"], 624, d["TRACK_Y1"], "+ 按钮", x_right=272)
-            box(RAIL_X0, d["TOGGLE_Y0"], RAIL_X1, d["TOGGLE_Y1"], "LOOK 开关", x_right=272)
-            box(INNER_X0, d["HINT_Y0"], INNER_X1, d["HINT_Y1"], "提示", x_right=272)
-            # the two areas, parked in the empty live-view area
-            place_chip(272, 120, "取景区 62% = 396 px")
-            place_chip(272, 142, "浮层 38% = 244 px")
+                d["LIST_Y0"] + (rows - 1) * d["ROW_STEP"] + d["ROW_H"],
+                f"列表 {rows} 行 × {d['ROW_H']} px")
+            # the bottom group sits in the column next to the panel, the
+            # strength bar owns the bottom of the live view
+            box(RAIL_X0, d["PREV_Y0"], RAIL_X1, d["PREV_Y1"], "上一页",
+                x_right=404, chip_y=340)
+            box(RAIL_X0, d["NEXT_Y0"], RAIL_X1, d["NEXT_Y1"], "下一页",
+                x_right=404, chip_y=362)
+            box(RAIL_X0, d["TOGGLE_Y0"], RAIL_X1, d["TOGGLE_Y1"], "LOOK 开关",
+                x_right=404, chip_y=384)
+            box(d["STR_BAR_X0"], d["STR_BAR_Y0"], d["STR_BAR_X1"], d["STR_BAR_Y1"],
+                "强度条（浮在取景上）", x_right=636, chip_y=406)
+            place_chip(404, 120, "面板 38% = 244 px")
+            place_chip(404, 142, "取景区 62% = 396 px")
 
         out = outdir / f"ui-mock-{name}.png"
         img.convert("RGB").save(out)

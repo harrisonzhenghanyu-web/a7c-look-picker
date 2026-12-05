@@ -46,6 +46,10 @@ static event_status_fn event_status;
 
 #define MENU_EVENT 0x150100f0
 
+/* Text offset inside a row plate: the rows are taller now, so the name is
+ * centred in the plate instead of sitting 4 px below its top edge. */
+#define ROW_TEXT_DY ((ROW_H - 24) / 2)
+
 static int menu_pressed(void *keys) {
     if (!event_status) return -1;
     return event_status(keys, 2, MENU_EVENT, 0);
@@ -99,17 +103,17 @@ static int manifest_count;
 
 static struct {
     void *system, *keys, *layer, *ticker, *ticker_layer;
-    void *rail, *rail_edge, *div1, *div2, *div3, *close_btn, *row_bg, *row_accent;
-    void *prev_btn, *next_btn, *toggle_btn, *minus_btn, *plus_btn;
+    void *rail, *rail_edge, *div1, *div2, *close_btn, *row_bg, *row_accent;
+    void *prev_btn, *next_btn, *toggle_btn, *minus_btn, *plus_btn, *str_bar;
     void *segs[TRACK_SEGS];
-    void *labels[LOOK_ROWS + 11];
+    void *labels[LOOK_ROWS + 10];
     uint32_t layer_id, ticker_layer_id, tid, started, last_tick, ticks;
     uint32_t last_menu, last_touch;
     int attached, running;
     int touch_ready;
     uintptr_t vtable[42];
     struct look_v3 menu;
-    char texts[LOOK_ROWS + 11][44];
+    char texts[LOOK_ROWS + 10][44];
     ctor_fn widget_ctor, panel_ctor, label_ctor;
     layer_id_fn set_layer;
     position_fn set_position;
@@ -376,8 +380,7 @@ static const unsigned char C_TOGGLE_OFF[4] = {255, 255, 255, 18};
 #define LBL_MINUS   (LBL_VALUE + 1)
 #define LBL_PLUS    (LBL_MINUS + 1)
 #define LBL_TOGGLE  (LBL_PLUS + 1)
-#define LBL_HINT    (LBL_TOGGLE + 1)
-#define LBL_COUNT   (LBL_HINT + 1)
+#define LBL_COUNT   (LBL_TOGGLE + 1)
 
 static const char *name_of(int index) {
     if (index < 0 || index >= manifest_count) return "";
@@ -392,14 +395,12 @@ static void draw(void) {
     /* rail */
     place(ui.rail, 0, RAIL_X0, 0, RAIL_X1 - RAIL_X0, 480);
     ui.set_color(ui.rail, C_RAIL);
-    place(ui.rail_edge, 0, RAIL_X0, 0, 1, 480);
+    place(ui.rail_edge, 0, EDGE_X, 0, 1, 480);
     ui.set_color(ui.rail_edge, C_RAIL_EDGE);
     place(ui.div1, 0, INNER_X0, DIV1_Y, INNER_X1 - INNER_X0, 1);
     ui.set_color(ui.div1, C_DIV);
     place(ui.div2, 0, INNER_X0, DIV2_Y, INNER_X1 - INNER_X0, 1);
     ui.set_color(ui.div2, C_DIV);
-    place(ui.div3, 0, INNER_X0, DIV3_Y, INNER_X1 - INNER_X0, 1);
-    ui.set_color(ui.div3, C_DIV);
 
     /* header */
     snprintf(ui.texts[LBL_TITLE], sizeof ui.texts[LBL_TITLE], "LOOK 滤镜");
@@ -437,13 +438,15 @@ static void draw(void) {
         int index = top + row;
         if (index >= manifest_count) {
             ui.texts[LBL_ROW0 + row][0] = 0;
-            place(ui.labels[LBL_ROW0 + row], 1, ROW_TEXT_X, LIST_Y0 + row * ROW_STEP, 190, 24);
+            place(ui.labels[LBL_ROW0 + row], 1, ROW_TEXT_X,
+                  LIST_Y0 + row * ROW_STEP + ROW_TEXT_DY, 210, 24);
             ui.set_text(ui.labels[LBL_ROW0 + row], ui.texts[LBL_ROW0 + row]);
             continue;
         }
         utf8_clip(ui.texts[LBL_ROW0 + row], sizeof ui.texts[LBL_ROW0 + row],
                   name_of(index), 36);
-        place(ui.labels[LBL_ROW0 + row], 1, ROW_TEXT_X, LIST_Y0 + row * ROW_STEP + 4, 190, 24);
+        place(ui.labels[LBL_ROW0 + row], 1, ROW_TEXT_X,
+                LIST_Y0 + row * ROW_STEP + ROW_TEXT_DY, 210, 24);
         ui.set_text(ui.labels[LBL_ROW0 + row], ui.texts[LBL_ROW0 + row]);
     }
     if (sel_row >= 0) {
@@ -468,26 +471,32 @@ static void draw(void) {
     place(ui.labels[LBL_NEXT], 1, INNER_X0, NEXT_Y0 + 2, 120, 24);
     ui.set_text(ui.labels[LBL_NEXT], "下一页");
 
-    /* strength */
-    place(ui.labels[LBL_STR], 1, INNER_X0, STR_LBL_Y0, 80, 24);
+    /* Strength: a floating bar over the live view, outside the panel, so
+     * the rows can grow and the finger always lands on a big target. */
+    place(ui.str_bar, 0, STR_BAR_X0, STR_BAR_Y0, STR_BAR_X1 - STR_BAR_X0,
+          STR_BAR_Y1 - STR_BAR_Y0);
+    ui.set_color(ui.str_bar, C_RAIL);
+
+    place(ui.labels[LBL_STR], 1, STR_LBL_X, STR_BAR_Y0 + 10, 44, 24);
     ui.set_text(ui.labels[LBL_STR], "强度");
     snprintf(ui.texts[LBL_VALUE], sizeof ui.texts[LBL_VALUE], "%d%%", strength * 10);
-    place(ui.labels[LBL_VALUE], 1, INNER_X1 - 56, STR_LBL_Y0, 56, 24);
+    place(ui.labels[LBL_VALUE], 1, STR_VAL_X, STR_BAR_Y0 + 10, 48, 24);
     ui.set_text(ui.labels[LBL_VALUE], ui.texts[LBL_VALUE]);
 
-    place(ui.minus_btn, 0, 400, TRACK_Y0 + 2, 32, 22);
+    place(ui.minus_btn, 0, MINUS_X0, TRACK_Y0, MINUS_X1 - MINUS_X0,
+          TRACK_Y1 - TRACK_Y0);
     ui.set_color(ui.minus_btn, m->zone == LZ_MINUS ? C_BTN_DOWN : C_BTN);
-    place(ui.labels[LBL_MINUS], 1, 410, TRACK_Y0 + 1, 20, 24);
+    place(ui.labels[LBL_MINUS], 1, MINUS_X0 + 4, TRACK_Y0 + 4, 20, 24);
     ui.set_text(ui.labels[LBL_MINUS], "-");
-    place(ui.plus_btn, 0, 588, TRACK_Y0 + 2, 32, 22);
+    place(ui.plus_btn, 0, PLUS_X0, TRACK_Y0, PLUS_X1 - PLUS_X0, TRACK_Y1 - TRACK_Y0);
     ui.set_color(ui.plus_btn, m->zone == LZ_PLUS ? C_BTN_DOWN : C_BTN);
-    place(ui.labels[LBL_PLUS], 1, 598, TRACK_Y0 + 1, 20, 24);
+    place(ui.labels[LBL_PLUS], 1, PLUS_X0 + 4, TRACK_Y0 + 4, 20, 24);
     ui.set_text(ui.labels[LBL_PLUS], "+");
 
     int seg_w = (TRACK_X1 - TRACK_X0) / TRACK_SEGS;
     for (int i = 0; i < TRACK_SEGS; i++) {
         int x = TRACK_X0 + i * seg_w;
-        place(ui.segs[i], 0, x, TRACK_Y0 + 8, seg_w - 2, SEG_H);
+        place(ui.segs[i], 0, x, TRACK_Y0 + 11, seg_w - 2, SEG_H);
         ui.set_color(ui.segs[i], (i + 1) <= strength ? C_SEG : C_SEG_OFF);
     }
 
@@ -498,8 +507,6 @@ static void draw(void) {
     place(ui.labels[LBL_TOGGLE], 1, INNER_X0, TOGGLE_Y0 + 4, 160, 24);
     ui.set_text(ui.labels[LBL_TOGGLE], m->sel > 0 ? "LOOK 开" : "LOOK 关");
 
-    place(ui.labels[LBL_HINT], 1, INNER_X0, HINT_Y0, INNER_X1 - INNER_X0, 24);
-    ui.set_text(ui.labels[LBL_HINT], "长按 MENU 收起");
 }
 
 /* --------------------------------------------------------------- trace -- */
@@ -561,7 +568,6 @@ int a7c_look_attach_v1(void *system, unsigned tid) {
     ui.rail_edge = make(0);
     ui.div1 = make(0);
     ui.div2 = make(0);
-    ui.div3 = make(0);
     ui.close_btn = make(0);
     ui.row_bg = make(0);
     ui.row_accent = make(0);
@@ -570,9 +576,10 @@ int a7c_look_attach_v1(void *system, unsigned tid) {
     ui.toggle_btn = make(0);
     ui.minus_btn = make(0);
     ui.plus_btn = make(0);
-    if (!ui.rail || !ui.rail_edge || !ui.div1 || !ui.div2 || !ui.div3 || !ui.close_btn ||
+    ui.str_bar = make(0);
+    if (!ui.rail || !ui.rail_edge || !ui.div1 || !ui.div2 || !ui.close_btn ||
         !ui.row_bg || !ui.row_accent || !ui.prev_btn || !ui.next_btn ||
-        !ui.toggle_btn || !ui.minus_btn || !ui.plus_btn) return -5;
+        !ui.toggle_btn || !ui.minus_btn || !ui.plus_btn || !ui.str_bar) return -5;
     for (int i = 0; i < TRACK_SEGS; i++) {
         ui.segs[i] = make(0);
         if (!ui.segs[i]) return -5;
