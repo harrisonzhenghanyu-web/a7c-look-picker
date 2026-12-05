@@ -1,0 +1,207 @@
+#include "look_menu.h"
+
+/* V3 interaction rules. Everything the finger can hit is resolved here; the
+ * drawing layer only reflects the resulting state. */
+
+#define HOLD_MS 2000u
+
+static int clampi(int v, int lo, int hi) {
+    return v < lo ? lo : (v > hi ? hi : v);
+}
+
+void look_v3_init(struct look_v3 *m, int count) {
+    int i;
+    m->visible = 0;
+    m->count = clampi(count, 0, LOOK_MAX);
+    m->sel = 0;
+    m->last = 0;
+    m->page = 0;
+    for (i = 0; i <= LOOK_MAX; i++) m->strength[i] = LOOK_STR_MAX;
+    m->zone = LZ_NONE;
+    m->zone_row = -1;
+    m->dragging = 0;
+    m->touch_ready = 0;
+    m->touching = 0;
+    m->hold_start = m->last_sample = 0;
+    m->have_sample = m->released = m->pending = m->fired = 0;
+}
+
+void look_v3_set_count(struct look_v3 *m, int count) {
+    m->count = clampi(count, 0, LOOK_MAX);
+    if (m->sel > m->count) {
+        m->sel = 0;
+        m->last = 0;
+    }
+    if (m->page >= look_v3_page_count(m)) m->page = look_v3_page_count(m) - 1;
+    if (m->page < 0) m->page = 0;
+}
+
+int look_v3_page_count(const struct look_v3 *m) {
+    if (m->count <= 0) return 1;
+    return (m->count + LOOK_ROWS - 1) / LOOK_ROWS;
+}
+
+int look_v3_page_top(const struct look_v3 *m) {
+    int page = clampi(m->page, 0, look_v3_page_count(m) - 1);
+    return page * LOOK_ROWS;
+}
+
+/* Strength of the look that is currently in effect (or the last one used). */
+int look_v3_strength(const struct look_v3 *m) {
+    int slot = m->sel ? m->sel : m->last;
+    if (slot < 1 || slot > LOOK_MAX) return LOOK_STR_MAX;
+    return m->strength[slot];
+}
+
+/* Row under the finger, or -1. The rail is the only place that reacts, so
+ * every row control spans the full rail width and only y decides. */
+int look_v3_row_at(int top, int count, int x, int y) {
+    if (x < RAIL_X0 || x >= RAIL_X1) return -1;
+    if (y < LIST_Y0 || y >= LIST_Y0 + LOOK_ROWS * ROW_STEP) return -1;
+    int row = (y - LIST_Y0) / ROW_STEP;
+    if ((y - LIST_Y0) % ROW_STEP >= ROW_H) return -1;
+    int index = top + row;
+    if (index < 0 || index >= count) return -1;
+    return row;
+}
+
+/* Map a track position to a strength step. The track is split into
+ * LOOK_STR_MAX equal segments, so the segment the finger is on is exactly
+ * the step that lights up. */
+int look_v3_strength_from_x(int x) {
+    if (x < TRACK_X0) x = TRACK_X0;
+    if (x > TRACK_X1) x = TRACK_X1;
+    int span = TRACK_X1 - TRACK_X0;
+    int v = LOOK_STR_MIN + ((x - TRACK_X0) * LOOK_STR_MAX) / span;
+    return clampi(v, LOOK_STR_MIN, LOOK_STR_MAX);
+}
+
+static unsigned strength_delta(struct look_v3 *m, int delta) {
+    int slot = m->sel ? m->sel : m->last;
+    if (slot < 1 || slot > LOOK_MAX) return 0;
+    int v = clampi(m->strength[slot] + delta, LOOK_STR_MIN, LOOK_STR_MAX);
+    if (v == m->strength[slot]) return 0;
+    m->strength[slot] = v;
+    return LOOK_STRENGTH | LOOK_REDRAW;
+}
+
+unsigned look_v3_close(struct look_v3 *m) {
+    if (!m->visible) return 0;
+    m->visible = 0;
+    m->touch_ready = 0;
+    m->touching = 0;
+    m->zone = LZ_NONE;
+    m->zone_row = -1;
+    m->dragging = 0;
+    return LOOK_CLOSED | LOOK_REDRAW;
+}
+
+unsigned look_v3_hold(struct look_v3 *m, unsigned now_ms, int pressed) {
+    if (m->have_sample && now_ms - m->last_sample > 250u)
+        m->pending = 0;               /* the native screen swallowed a sample */
+    m->last_sample = now_ms;
+    m->have_sample = 1;
+    if (!pressed) {
+        m->released = 1;
+        m->pending = m->fired = 0;
+        return 0;
+    }
+    if (!m->released || m->fired) return 0;
+    if (!m->pending) {
+        m->pending = 1;
+        m->hold_start = now_ms;
+        return 0;
+    }
+    if (now_ms - m->hold_start < HOLD_MS) return 0;
+    m->fired = 1;
+    if (m->visible) return look_v3_close(m);
+    m->visible = 1;
+    m->zone = LZ_NONE;
+    m->zone_row = -1;
+    m->touch_ready = m->touching = 0;
+    m->dragging = 0;
+    int index = m->sel > 0 ? m->sel - 1 : (m->last > 0 ? m->last - 1 : 0);
+    m->page = index / LOOK_ROWS;
+    return LOOK_OPENED | LOOK_REDRAW;
+}
+
+unsigned look_v3_touch(struct look_v3 *m, int down, int x, int y) {
+    if (!m->visible) return 0;
+    if (!down) {
+        int zone = m->zone, row = m->zone_row;
+        m->touch_ready = 1;            /* must be unconditional: the touch
+                                       * panel swallows the first press */
+        m->touching = 0;
+        m->zone = LZ_NONE;
+        m->zone_row = -1;
+        m->dragging = 0;
+        switch (zone) {
+        case LZ_CLOSE:
+            return look_v3_close(m);
+        case LZ_TOGGLE:
+            if (m->sel) {
+                m->sel = 0;           /* switch the look off, keep the pick */
+            } else if (m->last) {
+                m->sel = m->last;      /* bring it back */
+            }
+            return LOOK_APPLIED | LOOK_REDRAW;
+        case LZ_PREV:
+            if (m->page > 0) m->page--;
+            return LOOK_REDRAW;
+        case LZ_NEXT:
+            if (m->page + 1 < look_v3_page_count(m)) m->page++;
+            return LOOK_REDRAW;
+        case LZ_MINUS:
+            return strength_delta(m, -1);
+        case LZ_PLUS:
+            return strength_delta(m, +1);
+        case LZ_TRACK:
+            return LOOK_REDRAW;        /* the value was applied on press */
+        case LZ_ROW: {
+            int index = look_v3_page_top(m) + row;
+            if (index < 0 || index >= m->count) return LOOK_REDRAW;
+            m->sel = m->last = index + 1;
+            m->page = index / LOOK_ROWS;
+            return LOOK_APPLIED | LOOK_REDRAW;
+        }
+        default:
+            return LOOK_REDRAW;
+        }
+    }
+
+    if (!m->touch_ready) return 0;
+    m->touching = 1;
+    m->zone = LZ_NONE;
+    m->zone_row = -1;
+
+    if (y >= CLOSE_Y0 && y < CLOSE_Y1 && x >= CLOSE_X0 && x < CLOSE_X1) {
+        m->zone = LZ_CLOSE;
+    } else if (y >= TOGGLE_Y0 && y < TOGGLE_Y1) {
+        m->zone = LZ_TOGGLE;
+    } else if (y >= TRACK_Y0 && y < TRACK_Y1) {
+        if (x < MINUS_X1) {
+            m->zone = LZ_MINUS;
+        } else if (x >= PLUS_X0) {
+            m->zone = LZ_PLUS;
+        } else {
+            m->zone = LZ_TRACK;
+            m->dragging = 1;
+            return strength_delta(m, look_v3_strength_from_x(x) - look_v3_strength(m));
+        }
+    } else if (y >= PREV_Y0 && y < NEXT_Y1) {
+        m->zone = (y < NEXT_Y0) ? LZ_PREV : LZ_NEXT;
+    } else {
+        int row = look_v3_row_at(look_v3_page_top(m), m->count, x, y);
+        if (row >= 0) {
+            m->zone = LZ_ROW;
+            m->zone_row = row;
+        }
+    }
+    return LOOK_REDRAW;
+}
+
+/* Called every frame while the finger is on the track. */
+unsigned look_v3_drag(struct look_v3 *m, int x) {
+    if (!m->visible || !m->dragging) return 0;
+    return strength_delta(m, look_v3_strength_from_x(x) - look_v3_strength(m));
+}

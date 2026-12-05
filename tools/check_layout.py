@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Static layout check for the V3 rail.
+
+The interaction rules are only safe if every drawn control and its hit zone
+agree, and if nothing overlaps. That is hard to eyeball, so this parses the
+geometry straight out of src/look_menu.h and asserts the invariants.
+"""
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+HEADER = Path(__file__).resolve().parent.parent / "src" / "look_menu.h"
+
+
+def parse_defines(text: str) -> dict:
+    out = {}
+    for m in re.finditer(r"#define\s+(\w+)\s+(\([^)]*\)|[-0-9]+)", text):
+        name, raw = m.group(1), m.group(2)
+        if raw.startswith("("):
+            expr = raw[1:-1]
+            try:
+                out[name] = eval(expr, {}, dict(out))
+                continue
+            except Exception:
+                continue
+        try:
+            out[name] = int(raw)
+        except ValueError:
+            continue
+    return out
+
+
+def main() -> int:
+    d = parse_defines(HEADER.read_text(encoding="utf-8"))
+    need = ["RAIL_X0", "RAIL_X1", "INNER_X0", "INNER_X1", "LIST_Y0", "ROW_STEP",
+            "ROW_H", "PREV_Y0", "PREV_Y1", "NEXT_Y0", "NEXT_Y1", "TRACK_Y0",
+            "TRACK_Y1", "TOGGLE_Y0", "TOGGLE_Y1", "MINUS_X0", "MINUS_X1",
+            "PLUS_X0", "PLUS_X1", "TRACK_X0", "TRACK_X1", "TRACK_SEGS",
+            "SEG_H", "LOOK_ROWS", "LOOK_MAX", "CLOSE_X0", "CLOSE_X1",
+            "CLOSE_Y0", "CLOSE_Y1", "ROW_X0", "ROW_X1"]
+    missing = [n for n in need if n not in d]
+    if missing:
+        print("missing defines:", missing)
+        return 2
+
+    errors = []
+
+    if d["RAIL_X0"] < 640 * 0.60:
+        errors.append(f"rail starts at {d['RAIL_X0']}, less than 60% of the frame")
+    if d["RAIL_X1"] != 640:
+        errors.append("rail must end at the frame edge")
+    if d["INNER_X0"] <= d["RAIL_X0"] or d["INNER_X1"] >= d["RAIL_X1"]:
+        errors.append("rail padding is inverted")
+
+    bands = [
+        ("close", d["CLOSE_Y0"], d["CLOSE_Y1"]),
+        ("list", d["LIST_Y0"], d["LIST_Y0"] + d["LOOK_ROWS"] * d["ROW_STEP"]),
+        ("prev", d["PREV_Y0"], d["PREV_Y1"]),
+        ("next", d["NEXT_Y0"], d["NEXT_Y1"]),
+        ("track", d["TRACK_Y0"], d["TRACK_Y1"]),
+        ("toggle", d["TOGGLE_Y0"], d["TOGGLE_Y1"]),
+    ]
+    for i in range(len(bands) - 1):
+        name_a, a0, a1 = bands[i]
+        name_b, b0, b1 = bands[i + 1]
+        if a1 > b0:
+            errors.append(f"{name_a} ({a0}-{a1}) overlaps {name_b} ({b0}-{b1})")
+    for name, y0, y1 in bands:
+        if y1 > 480:
+            errors.append(f"{name} runs past the bottom of the frame ({y1} > 480)")
+        if y0 < 0:
+            errors.append(f"{name} starts above the frame")
+
+    if d["PREV_Y0"] != d["LIST_Y0"] + d["LOOK_ROWS"] * d["ROW_STEP"]:
+        errors.append("the pager does not start right below the list")
+    if d["ROW_STEP"] - d["ROW_H"] < 2:
+        errors.append("row height leaves no gap between rows")
+    if d["TRACK_X0"] <= d["MINUS_X1"] or d["TRACK_X1"] >= d["PLUS_X0"]:
+        errors.append("the slider track overlaps the minus/plus buttons")
+    if (d["TRACK_X1"] - d["TRACK_X0"]) % d["TRACK_SEGS"]:
+        errors.append("the track is not divisible into equal segments")
+    if d["TRACK_X0"] - d["MINUS_X1"] != d["PLUS_X0"] - d["TRACK_X1"]:
+        errors.append("minus and plus margins are not symmetric")
+    if d["CLOSE_X1"] > d["INNER_X1"] or d["CLOSE_X0"] < d["INNER_X0"]:
+        errors.append("the close button leaves the padded area")
+    if d["ROW_X0"] < d["RAIL_X0"] or d["ROW_X1"] > d["RAIL_X1"]:
+        errors.append("the row background leaves the rail")
+
+    if errors:
+        print("layout problems:")
+        for e in errors:
+            print("  -", e)
+        return 1
+
+    print("layout OK")
+    print(f"  rail        x {d['RAIL_X0']}..{d['RAIL_X1']} "
+          f"({d['RAIL_X0'] * 100 // 640}% of the frame)")
+    print(f"  rows        {d['LOOK_ROWS']} visible, step {d['ROW_STEP']} px, "
+          f"list {d['LIST_Y0']}..{d['LIST_Y0'] + d['LOOK_ROWS'] * d['ROW_STEP']}")
+    print(f"  pager       {d['PREV_Y0']}..{d['PREV_Y1']} / {d['NEXT_Y0']}..{d['NEXT_Y1']}")
+    print(f"  strength    track {d['TRACK_X0']}..{d['TRACK_X1']} "
+          f"({d['TRACK_SEGS']} segments of {(d['TRACK_X1'] - d['TRACK_X0']) // d['TRACK_SEGS']} px)")
+    print(f"  toggle      {d['TOGGLE_Y0']}..{d['TOGGLE_Y1']}")
+    print(f"  max looks   {d['LOOK_MAX']} ({d['LOOK_MAX'] + d['LOOK_ROWS'] - 1} per page)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

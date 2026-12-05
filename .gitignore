@@ -1,0 +1,9 @@
+# build output
+build/
+dist/
+logs/
+backups/
+
+# python
+__pycache__/
+*.pyc
