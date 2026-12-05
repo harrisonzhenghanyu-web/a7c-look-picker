@@ -51,6 +51,7 @@ FILES = [
     ("dist/req-check.req", f"{DEST}/a7c-look-check.req"),
     ("dist/req-install.req", f"{DEST}/a7c-look-install.req"),
     ("dist/req-remove.req", f"{DEST}/a7c-look-remove.req"),
+    ("dist/a7c-look-guard.elf", f"{DEST}/a7c-look-guard.elf"),
     ("packages/default-18.bin", f"{DEST}/look-package.bin"),
     ("boot/zvc-boot-v3.sh", f"{DEST}/zvc-boot.sh"),
 ]

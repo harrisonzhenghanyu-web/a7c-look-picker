@@ -153,6 +153,16 @@ V3 的三个方向里，**滤镜外置的协议**、**浮层结构**、**强度�
 | **开机脚本只跑了一半** | 装载器必须自己退出（旧版本 `b .` 死循环会把脚本挂住），看 `v3 loader rc=` 有没有打印 |
 | **注入器返回 -96** | 冻结 im.elf 线程的 2 s 预算不够（慢机 / 模拟器）；看 `FREEZE ... elapsed_ms` |
 
+### 如果浮层在真机上不出来
+
+模拟器里 **hook 从没开火**，所以 `.so` 被 dlopen 进 im.elf 并 attach 的这条路**还没被任何环境验证过**。
+真机症状与回退：
+
+* 浮层不出、`/setting/zvc/a7c-look-boot.log` 里没有 `look: swap done` → 注入器没装上（看 `GUARD_INSTALL_RC`）。
+* 注入器 `rc=0` 但仍没有浮层 → `.so` 没被 attach。V3 的浮层改成 softfp 之后这一段只在模拟器验过 exec 侧；
+  **回退办法**：只把浮层改回 hard-float 重编（`build_v3.py` 里把 `-mfloat-abi=softfp` 换回 `hard`，
+  并改用硬浮点 libgcc），其余产物（内核模块、装载器、注入器）不动 —— 槽号与协议都不受浮点 ABI 影响。
+
 ## 六、想换滤镜怎么办
 
 1. 主机改包：`python tools/v3_package.py from-bundle <上游包>.bin packages/my.bin`
