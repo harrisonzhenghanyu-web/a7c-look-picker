@@ -212,9 +212,24 @@ def complete(camera):
         try:
             camera.writeFile(dst, new)
         except Exception as exc:  # noqa: BLE001
-            print("  WRITE FAILED %s: %s" % (dst, exc))
-            ok = False
-            continue
+            # The packs directory may not exist on the body yet: FileControl
+            # cannot create a directory and the mkdir needs the native shell.
+            # Fall back to the flat directory so a pack always lands.
+            if PACKS_DIR in dst:
+                fallback = dst.replace(PACKS_DIR + "/", DEST + "/")
+                try:
+                    camera.writeFile(fallback, new)
+                except Exception as exc2:  # noqa: BLE001
+                    print("  WRITE FAILED %s (%s) and %s (%s)"
+                          % (dst, exc, fallback, exc2))
+                    ok = False
+                    continue
+                dst = fallback
+                print("  (%s does not exist -> wrote to %s)" % (PACKS_DIR, dst))
+            else:
+                print("  WRITE FAILED %s: %s" % (dst, exc))
+                ok = False
+                continue
         try:
             back = read_remote(camera, dst)
         except Exception as exc:  # noqa: BLE001
