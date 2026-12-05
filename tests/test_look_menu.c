@@ -105,6 +105,8 @@ int main(void) {
     /* the strip between the two pager buttons is dead space */
     change = tap(&m, PANEL_X, PREV_Y1 + 2);
     CHECK(m.page == 1, "the gap between the pager buttons must not page");
+    change = tap(&m, PANEL_X, NEXT_Y0 - 2);
+    CHECK(m.page == 1, "the other end of the gap must not page either");
     CHECK((change & LOOK_APPLIED) == 0, "paging must not change the look");
     change = tap(&m, PANEL_X, PREV_Y0 + 4);
     CHECK(m.page == 0, "previous page, got %d", m.page);

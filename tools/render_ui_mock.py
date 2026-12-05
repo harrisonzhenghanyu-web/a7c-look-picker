@@ -277,12 +277,9 @@ def main() -> int:
                 f"列表 {rows} 行 × {d['ROW_H']} px")
             # the bottom group sits in the column next to the panel, the
             # strength bar owns the bottom of the live view
-            box(RAIL_X0, d["PREV_Y0"], RAIL_X1, d["PREV_Y1"], "上一页",
-                x_right=404, chip_y=340)
-            box(RAIL_X0, d["NEXT_Y0"], RAIL_X1, d["NEXT_Y1"], "下一页",
-                x_right=404, chip_y=362)
-            box(RAIL_X0, d["TOGGLE_Y0"], RAIL_X1, d["TOGGLE_Y1"], "LOOK 开关",
-                x_right=404, chip_y=384)
+            box(RAIL_X0, d["PREV_Y0"], RAIL_X1, d["PREV_Y1"], "上一页")
+            box(RAIL_X0, d["NEXT_Y0"], RAIL_X1, d["NEXT_Y1"], "下一页")
+            box(RAIL_X0, d["TOGGLE_Y0"], RAIL_X1, d["TOGGLE_Y1"], "LOOK 开关")
             box(d["STR_BAR_X0"], d["STR_BAR_Y0"], d["STR_BAR_X1"], d["STR_BAR_Y1"],
                 "强度条（浮在取景上）", x_right=636, chip_y=406)
             place_chip(404, 120, "面板 38% = 244 px")

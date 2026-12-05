@@ -42,15 +42,15 @@
 #define LIST_Y0   82
 #define ROW_STEP  46
 #define ROW_H     42
-#define PREV_Y0  364
-#define PREV_Y1  388
+#define PREV_Y0  360
+#define PREV_Y1  384
 /* the two pager buttons are separated by an empty strip, the line sits in
  * its middle so neither button looks glued to it */
-#define PAGER_DIV_Y 397
-#define NEXT_Y0  406
-#define NEXT_Y1  430
-#define DIV2_Y   434
-#define TOGGLE_Y0 438
+#define PAGER_DIV_Y 393
+#define NEXT_Y0  402
+#define NEXT_Y1  426
+#define DIV2_Y   430
+#define TOGGLE_Y0 434
 #define TOGGLE_Y1 472
 
 #define ROW_X0   (RAIL_X0 + 8)
