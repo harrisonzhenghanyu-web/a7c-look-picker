@@ -13,6 +13,7 @@
 #define _GNU_SOURCE
 #include "look_menu.h"
 #include "manifest_parse.h"
+#include "short_names.h"
 #include <dlfcn.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -102,7 +103,7 @@ static int apply_look(int slot, int strength10) {
 #define O_RDONLY 0
 #define O_WRONLY_CREAT_TRUNC 0x241   /* O_WRONLY | O_CREAT | O_TRUNC */
 
-static char manifest_ids[LOOK_MAX][17];
+static char manifest_ids[LOOK_MAX][32];
 static char manifest_names[LOOK_MAX][40];
 static int manifest_count;
 
@@ -341,6 +342,15 @@ static const char *name_of(int index) {
     return manifest_names[index][0] ? manifest_names[index] : manifest_ids[index];
 }
 
+/* The name the list shows: the short name when this build knows the
+ * look, the package's own name otherwise. */
+static const char *short_name_of(int index) {
+    if (index < 0 || index >= manifest_count) return "";
+    const char *short_name = short_name_lookup(manifest_ids[index]);
+    if (short_name) return short_name;
+    return name_of(index);
+}
+
 static void draw(void) {
     const struct look_v3 *m = &ui.menu;
     int top = look_v3_page_top(m);
@@ -371,14 +381,14 @@ static void draw(void) {
         snprintf(ui.texts[LBL_CURRENT], sizeof ui.texts[LBL_CURRENT], "无滤镜包");
     } else if (m->sel > 0) {
         snprintf(ui.texts[LBL_CURRENT], sizeof ui.texts[LBL_CURRENT], "%02d · %s",
-                 m->sel, name_of(m->sel - 1));
+                 m->sel, short_name_of(m->sel - 1));
     } else if (m->last > 0) {
         snprintf(ui.texts[LBL_CURRENT], sizeof ui.texts[LBL_CURRENT], "%02d · %s",
-                 m->last, name_of(m->last - 1));
+                 m->last, short_name_of(m->last - 1));
     } else {
         snprintf(ui.texts[LBL_CURRENT], sizeof ui.texts[LBL_CURRENT], "LOOK 已关闭");
     }
-    place(ui.labels[LBL_CURRENT], 1, INNER_X0, CUR_Y0, INNER_X1 - INNER_X0, 28);
+    place(ui.labels[LBL_CURRENT], 1, INNER_X0, CUR_Y0, INNER_X1 - INNER_X0, 26);
     ui.set_text(ui.labels[LBL_CURRENT], ui.texts[LBL_CURRENT]);
 
     /* list: one background and one accent follow the selection */
@@ -399,7 +409,7 @@ static void draw(void) {
         }
         manifest_utf8_clip(ui.texts[LBL_ROW0 + row],
                            sizeof ui.texts[LBL_ROW0 + row],
-                           name_of(index), 36);
+                           short_name_of(index), 36);
         place(ui.labels[LBL_ROW0 + row], 1, ROW_TEXT_X,
                 LIST_Y0 + row * ROW_STEP + ROW_TEXT_DY, 210, 24);
         ui.set_text(ui.labels[LBL_ROW0 + row], ui.texts[LBL_ROW0 + row]);
@@ -472,7 +482,7 @@ static void draw(void) {
           TOGGLE_Y1 - TOGGLE_Y0);
     ui.set_color(ui.toggle_btn, m->sel > 0 ? C_TOGGLE_ON :
                                     (m->zone == LZ_TOGGLE ? C_BTN_DOWN : C_TOGGLE_OFF));
-    place(ui.labels[LBL_TOGGLE], 1, TOGGLE_X0 + 12, TOGGLE_Y0 + 10, 200, 24);
+    place(ui.labels[LBL_TOGGLE], 1, TOGGLE_X0 + 12, TOGGLE_Y0 + 20, 200, 24);
     ui.set_text(ui.labels[LBL_TOGGLE], m->sel > 0 ? "LOOK 开" : "LOOK 关");
 
 }

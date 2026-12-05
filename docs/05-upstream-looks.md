@@ -172,6 +172,35 @@ fingerprint = CRC32( 文件头 20 B  || 每条记录的载荷 2152 B（不含记
 | `ricoh-gr3-6.bin` | 6 | GR Positive Film、GR Negative Film、GR Standard、GR Vivid、GR Monotone、GR Soft Monotone |
 | `sony-complete-10.bin` | 10 | ZV-1 II ST、PT、NT、VV、VV2、FL、IN、SH、FL2、FL3 |
 
+### 浮层上显示的通俗简称
+
+包里存的是**正式片名**（Classic Chrome、Kodak Portra 400），浮层显示的是
+**通俗简称**（富士 CC、柯达 Portra400）——正式名不好记。映射表在
+`src/short_names.h`，按**档 id** 查（不是按槽位），所以同一套 look 出现在别的包里
+也用同一个简称；表里没有的 look 就显示包自己的名字。`tests/test_short_names.c`
+会拿真实包逐档核对这张表。
+
+| 包里的正式名 | 浮层显示 | id |
+| --- | --- | --- |
+| FL | FL | `zv1m2-fl` |
+| FL2 | FL2 | `sony-fl2` |
+| FL3 | FL3 | `sony-fl3` |
+| IN | IN | `zv1m2-in` |
+| PT | PT | `zv1m2-pt` |
+| Provia | 富士 Pro（标准） | `fuji-provia` |
+| Classic Chrome | 富士 CC | `fuji-cc` |
+| Classic Neg. | 富士 NC | `fuji-nc` |
+| Reala Ace | 富士 RA | `fuji-reala` |
+| Nostalgic Neg. | 富士 NN | `fuji-nn` |
+| Acros | 富士 AC（黑白） | `fuji-acros` |
+| GR Positive Film | GR 正片 | `ricoh-gr-pos` |
+| GR Negative Film | GR 负片 | `ricoh-gr-neg` |
+| Leica M9 Standard | 徕卡 M9 | `leica-m9-standard` |
+| Kodak Portra 400 | 柯达 Portra400 | `kodak-portra-400` |
+| Kodak Gold 200 | 柯达 Gold200 | `kodak-gold-200` |
+| Kodak 2383 | 柯达 2383 | `kodak-2383` |
+| CineStill 800T | CineStill 800T | `cinestill-800t` |
+
 ## 八、授权边界
 
 * 上游**项目代码**是 GPL-3.0；上游明确「项目代码采用 GPL-3.0，第三方滤镜数据适用各自的条款」。

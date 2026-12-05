@@ -37,35 +37,49 @@
 /* the 1 px seam between the panel and the live view */
 #define EDGE_X   (RAIL_X1 - 1)
 
-/* vertical layout (640x480 framebuffer) */
-#define TITLE_Y0   8
-#define TITLE_Y1   34
+/* vertical layout (640x480 framebuffer)
+ *
+ * V3.2 moves everything around after the second body session: the finger
+ * reports the contact point, not the spot it was aimed at, and the error
+ * grows towards the screen edges (at the top the contact lands below the
+ * aim, at the bottom above it). The trace of that session shows the LOOK
+ * switch was hit 10 times at y 424..441, and 13 presses aimed at the same
+ * switch landed at y 411..424 - just above the old target band - and were
+ * taken for "next page".
+ *
+ * So the panel now gives the two controls that live near an edge a target
+ * that can absorb the whole error: the header strip is one big close
+ * target, and the LOOK switch sits at the very bottom with a band that
+ * reaches far enough up to catch a contact that lands 30 px high. */
+#define TITLE_Y0   6
+#define TITLE_Y1   32
 #define TITLE_W    116
-#define CUR_Y0    42
-#define CUR_Y1    70
-#define DIV1_Y    74
-#define LIST_Y0   82
-#define ROW_STEP  46
-#define ROW_H     42
-#define PREV_Y0  360
-#define PREV_Y1  384
+#define DIV1_Y    48
+#define CUR_Y0    56
+#define CUR_Y1    84
+#define LIST_Y0   86
+#define ROW_STEP  44
+#define ROW_H     40
+#define PREV_Y0  354
+#define PREV_Y1  378
 /* the two pager buttons are separated by an empty strip, the line sits in
  * its middle so neither button looks glued to it */
-#define PAGER_DIV_Y 393
-#define NEXT_Y0  402
-#define NEXT_Y1  426
-/* the pager gives its last 2 px to the LOOK switch below it */
-#define NEXT_HIT_Y1 424
-#define DIV2_Y   430
-/* The LOOK switch is a pill of its own, 46 px tall, and its touch target
- * reaches 4 px above it: at the bottom of the screen the finger reports
- * a contact up to 25 px above the spot it was aimed at. */
-#define TOGGLE_Y0 428
-#define TOGGLE_Y1 474
+#define PAGER_DIV_Y 382
+#define NEXT_Y0  386
+#define NEXT_Y1  410
+/* the pager gives its last pixel to the LOOK switch below it */
+#define NEXT_HIT_Y1 410
+#define DIV2_Y   414
+/* The LOOK switch is a pill of its own, 62 px tall. At the bottom of the
+ * screen the finger reports a contact up to 30 px above the spot it was
+ * aimed at, so the touch target reaches 8 px above the drawn pill and the
+ * text sits where the old one was, 436..460. */
+#define TOGGLE_Y0 418
+#define TOGGLE_Y1 478
 #define TOGGLE_X0 (INNER_X0)
 #define TOGGLE_X1 (INNER_X1)
-#define TOGGLE_HIT_Y0 424
-#define TOGGLE_HIT_Y1 474
+#define TOGGLE_HIT_Y0 410
+#define TOGGLE_HIT_Y1 478
 
 #define ROW_X0   (RAIL_X0 + 8)
 #define ROW_X1   (RAIL_X1 - 8)
@@ -88,21 +102,23 @@
  * The first real session showed how far a finger lands from the spot it
  * was aimed at: 10-25 px, and the error grows towards the screen edges
  * (at the top the contact lands below the aim, at the bottom above it).
- * The button is therefore drawn large (88x36) and its touch target spans
- * the whole top right corner of the panel, so a sloppy aim still closes
- * the picker. */
-#define CLOSE_X0 (INNER_X1 - 88)
+ * The second session still could not reach it, so the button is drawn
+ * large (92x44) and its touch target is now the whole header strip of the
+ * panel: anything that lands near the top of the panel closes the picker.
+ * The title is not a control, so it may sit inside that strip; the current
+ * selection line below it stays outside. */
+#define CLOSE_X0 136
 #define CLOSE_X1 (INNER_X1)
-#define CLOSE_Y0 4
-#define CLOSE_Y1 40
+#define CLOSE_Y0 0
+#define CLOSE_Y1 44
 #define CLOSE_TEXT_X (CLOSE_X0 + 8)
-#define CLOSE_TEXT_W 72
-/* the target reaches to the panel edge and over the label, but never over
- * the title, which ends at INNER_X0 + TITLE_W */
-#define CLOSE_HIT_X0 (CLOSE_X0 - 4)
-#define CLOSE_HIT_X1 (CLOSE_X1 + TOUCH_SLOP)
+#define CLOSE_TEXT_W 76
+/* the target is the whole header strip, but it stops above the current
+ * selection line, which has to stay readable */
+#define CLOSE_HIT_X0 (RAIL_X0)
+#define CLOSE_HIT_X1 (RAIL_X1)
 #define CLOSE_HIT_Y0 0
-#define CLOSE_HIT_Y1 (CLOSE_Y1 + TOUCH_SLOP)
+#define CLOSE_HIT_Y1 54
 
 /* Strength bar: a floating control over the live view, outside the panel.
  * It is the only control that looks at x.

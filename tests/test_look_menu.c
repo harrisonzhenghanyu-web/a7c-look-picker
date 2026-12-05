@@ -318,7 +318,17 @@ int main(void) {
             {200, 8}, {200, 35}, {200, 52}, {160, 20}, {236, 20}
         };
         static const int toggle_sloppy[][2] = {
-            {100, 426}, {100, 451}, {100, 470}
+            {100, 410}, {100, 426}, {100, 451}, {100, 470}
+        };
+        /* The presses of the second body session that the old target
+         * missed: the contact landed 9-26 px above the spot the user aimed
+         * at, so the LOOK switch was never reached and the press was taken
+         * for the next page button. All of them have to land on the switch
+         * now. */
+        static const int toggle_missed[][2] = {
+            {95, 411}, {70, 413}, {75, 415}, {85, 415}, {87, 415},
+            {92, 415}, {75, 417}, {85, 417}, {87, 417}, {65, 418},
+            {85, 418}, {82, 420}, {92, 420}, {80, 422}
         };
         static const int minus_sloppy[][2] = {{344, 445}, {373, 432}, {394, 460}};
         static const int plus_sloppy[][2] = {{514, 445}, {545, 432}, {572, 460}};
@@ -341,6 +351,15 @@ int main(void) {
             CHECK(m.zone == LZ_TOGGLE,
                   "a sloppy tap %d,%d must still reach the LOOK switch, zone %d",
                   toggle_sloppy[i][0], toggle_sloppy[i][1], m.zone);
+        }
+        for (i = 0; i < sizeof toggle_missed / sizeof toggle_missed[0]; i++) {
+            look_v3_init(&m, 18);
+            m.visible = 1;
+            look_v3_arm(&m);
+            look_v3_touch(&m, 1, toggle_missed[i][0], toggle_missed[i][1]);
+            CHECK(m.zone == LZ_TOGGLE,
+                  "the press %d,%d of the second session must reach the LOOK switch, zone %d",
+                  toggle_missed[i][0], toggle_missed[i][1], m.zone);
         }
         for (i = 0; i < sizeof minus_sloppy / sizeof minus_sloppy[0]; i++) {
             look_v3_init(&m, 18);
