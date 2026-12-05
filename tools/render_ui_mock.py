@@ -238,7 +238,7 @@ def main() -> int:
             draw = ImageDraw.Draw(img)
             cyan = (0, 226, 232, 255)
             chip_bg = (0, 20, 24, 210)
-            columns = (388, 300, 200)
+            columns = (388, 272, 156)
             taken = {c: [] for c in columns}
 
             def place_chip(x_right, y_want, label, leader_to=None):
@@ -277,13 +277,13 @@ def main() -> int:
             box(INNER_X0, d["STR_LBL_Y0"], INNER_X1, d["STR_LBL_Y1"], "强度标签/数值")
             box(d["TRACK_X0"], d["TRACK_Y0"] + 6, d["TRACK_X1"], d["TRACK_Y0"] + 20,
                 "滑杆 10 段")
-            box(396, d["TRACK_Y0"], 436, d["TRACK_Y1"], "- 按钮", x_right=300)
-            box(584, d["TRACK_Y0"], 624, d["TRACK_Y1"], "+ 按钮", x_right=300)
-            box(RAIL_X0, d["TOGGLE_Y0"], RAIL_X1, d["TOGGLE_Y1"], "LOOK 开关", x_right=300)
-            box(INNER_X0, d["HINT_Y0"], INNER_X1, d["HINT_Y1"], "提示", x_right=300)
+            box(396, d["TRACK_Y0"], 436, d["TRACK_Y1"], "- 按钮", x_right=272)
+            box(584, d["TRACK_Y0"], 624, d["TRACK_Y1"], "+ 按钮", x_right=272)
+            box(RAIL_X0, d["TOGGLE_Y0"], RAIL_X1, d["TOGGLE_Y1"], "LOOK 开关", x_right=272)
+            box(INNER_X0, d["HINT_Y0"], INNER_X1, d["HINT_Y1"], "提示", x_right=272)
             # the two areas, parked in the empty live-view area
-            place_chip(300, 120, "取景区 62% = 396 px")
-            place_chip(300, 142, "浮层 38% = 244 px")
+            place_chip(272, 120, "取景区 62% = 396 px")
+            place_chip(272, 142, "浮层 38% = 244 px")
 
         out = outdir / f"ui-mock-{name}.png"
         img.convert("RGB").save(out)
