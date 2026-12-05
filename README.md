@@ -93,20 +93,38 @@ docs/        架构 / 包格式 / UI 规格 / 验证记录
 [A6400-Extra-Menu](https://github.com/PCIEARIA/A6400-Extra-Menu) 的 `camera/` 目录
 （注入器和 payload 骨架来自那里）。
 
+**浮点 ABI 必须是 softfp**：机身自带的 `libc-2.11.2.so` 带 `EF_ARM_ABI_FLOAT_SOFT`
+（`readelf -h` → `Flags: 0x5000002`），所以相机侧代码按 `-mfloat-abi=softfp` 编。
+硬浮点工具链自带的 `libgcc.a` 是按 VFP 传参编的，链不进 softfp 目标，要换成软浮点那一份：
+
+```bash
+cp /usr/lib/gcc-cross/arm-linux-gnueabi/13/libgcc.a "$A7C_ROOT/arm-toolchain/libgcc-softfp.a"
+```
+
+（也可以用环境变量 `A7C_SOFTFP_LIBGCC` 指到别的路径。）
+
 ```bash
 export A6400_REPO=/path/to/A6400-Extra-Menu
 export A7C_ROOT=/path/to/A7C刷机        # 里面有 arm-toolchain/ 和 a7c-live-libs/
 python src/build_v3.py
 ```
 
+ABI 门禁用实验室的 `tools/verify_elf_abi.py`（零依赖）：
+
+```bash
+python tools/verify_elf_abi.py --mode shared dist/a7c-look-v3.so
+python tools/verify_elf_abi.py --mode exec   dist/zvc_v3_loader.elf
+python tools/verify_elf_abi.py --mode exec --max-glibc 2.11.2 dist/a7c-look-guard.elf
+```
+
 产物（`build/` 与 `dist/`）：
 
 | 文件 | 字节 | 说明 |
 | --- | --- | --- |
-| `a7c-look-v3.so` | 13472 | 浮层（GLIBC 需求 ≤ 2.11.2，构建时有闸门） |
+| `a7c-look-v3.so` | 13464 | 浮层（softfp，GLIBC 需求 ≤ 2.4） |
 | `payload.bin` | 416 | RAM loader 桩，`dlopen("/tmp_bt/a7c-look-v3.so")` |
-| `a7c-look-guard.elf` | 17468 | 注入器（与 V2 逐字节相同） |
-| `zvc_v3_loader.elf` | 5412 | **新增**：机内运行时装载器（无 libc、无解释器） |
+| `a7c-look-guard.elf` | 17464 | 注入器（上游源码按 softfp 重编） |
+| `zvc_v3_loader.elf` | 5412 | **新增**：机内运行时装载器（无 libc、无解释器，softfp） |
 | `req-{check,install,remove}.req` | 448 | guard 请求 |
 
 ## 自检

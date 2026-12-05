@@ -33,6 +33,13 @@ V3 相对 V2 的三处改动：
 - 插着 USB 时相机在 service mode，取景被挂起，**看不到颜色变化**（点选是生效的）。
 - `setTerminalEnable`（ProductInfo 0x00f1）在本机永远失败。
   **一律走 FileControl（0xff01）**，装机工具已经这么写了。
+- **浮点 ABI 用 softfp**：机身 libc 带 `EF_ARM_ABI_FLOAT_SOFT`（`readelf -h` = `0x5000002`），
+  hard-float 是错的 ABI。链接阶段也必须重复 `-mcpu/-mfpu`，否则 `.ARM.attributes` 会带上
+  NEON / FP_arch=3。硬浮点工具链的 `libgcc.a` 链不进 softfp 目标，要用软浮点那一份
+  （`$A7C_ROOT/arm-toolchain/libgcc-softfp.a`）。
+- **别用 `sscanf`**：它会拉进 `__isoc99_sscanf@GLIBC_2.7`，超过机身 libc 2.4 的门禁。
+  自己写解析（`parse_dec` / `parse_hex`）。上游 guard 里有两处 sscanf（解析 maps），
+  那是上游代码，闸门给它 `--max-glibc 2.11.2` 就过。
 
 ## 三、内核协议（最容易搞错的部分）
 

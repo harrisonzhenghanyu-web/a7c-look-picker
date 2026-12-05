@@ -13,6 +13,8 @@
 | 装载器 ELF | `readelf -h/-l` | ARM EXEC，入口 0x10d30，**无 INTERP**（静态、无 libc），双 LOAD 段 |
 | 交互规则 | `tests/test_look_menu.c`（WSL gcc 主机单测） | **58 项检查全过**：命中判定、唯一开关、强度边界与按档记忆、翻页边界、长按开合 |
 | 版式几何 | `tools/check_layout.py` | 列表 / 翻页 / 强度 / 开关各带互不重叠，全部在 480 px 内 |
+| **浮点 ABI** | 机身 `libc-2.11.2.so` 的 `readelf -h` | `Flags: 0x5000002` = 带 `EF_ARM_ABI_FLOAT_SOFT` → 相机侧代码必须 **softfp**（不是 hard-float） |
+| ABI 门禁 | 实验室 `tools/verify_elf_abi.py` | 浮层 `--mode shared` **PASS**（softfp、GLIBC ≤ 2.4、无 NEON、无 RWX）；装载器 `--mode exec` **PASS**；注入器 `--mode exec --max-glibc 2.11.2` **PASS**（上游用了 `sscanf`） |
 
 ## 二、QEMU 模拟器（`sony-a7c`）已验证的部分 —— 2026-12-05
 
@@ -40,6 +42,31 @@
 2. **浮层 UI 的样子**：guard 装好后 loader 状态是 `count=0 error=0`，即 **hook 一次都没开火** ——
    模拟器的按键进不了相机的事件循环（交接文档 §7 已记这条）。浮层的画面、坐标都要等真机。
 3. 触摸坐标、半透明观感、中文字号：同理。
+
+### ABI：按机身自己的 libc 改正了浮点 ABI
+
+交接文档要求"相机用户态代码按 Cortex-A5 / VFPv3-D16 / softfp 构建并过 ABI 检查"，
+本轮照做了，依据是机身自带的 libc：
+
+```
+readelf -h a7c-live-libs/libc-2.11.2.so
+  Flags: 0x5000002, Version5 EABI      # 含 EF_ARM_ABI_FLOAT_SOFT，不含 HARD
+```
+
+原来 V3 跟着 V2 用 hard-float，闸门报 5 条错（hard-float 标记、NEON、`Tag_ABI_VFP_args=1`、
+`FP_arch=3`、`GLIBC_2.7`）。改法与代价：
+
+1. 编译与链接都加 `-mfloat-abi=softfp`；
+2. **链接阶段也要重复 `-mcpu=cortex-a5 -mfpu=vfpv3-d16`** —— 否则链接器按通用 ARMv8 内核
+   选属性，把 `Tag_Advanced_SIMD_arch=1` / `FP_arch=3` 写进 `.ARM.attributes`；
+3. 硬浮点工具链的 `libgcc.a` 链不进 softfp 目标（`_udivmoddi4.o uses VFP register arguments`），
+   改用软浮点工具链那一份（`$A7C_ROOT/arm-toolchain/libgcc-softfp.a`）；
+4. 硬浮点工具链没有 `gnu/stubs-soft.h`，构建时自建一份兼容头；
+5. **不用 `sscanf`** —— 它会拉进 `__isoc99_sscanf@GLIBC_2.7`。清单与强度文件都改成手写解析，
+   于是浮层的 GLIBC 需求降到 2.4。
+
+结果：浮层与装载器在**默认严格门禁**下 PASS，注入器按机身 libc 2.11.2 PASS，
+并且这批 softfp 产物随后在模拟器里跑通了（见第二节）。
 
 ### 模拟器上顺带抓出来的两个真问题
 

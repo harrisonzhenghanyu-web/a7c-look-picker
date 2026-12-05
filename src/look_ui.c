@@ -187,6 +187,38 @@ static void utf8_clip(char *dst, size_t cap, const char *src, size_t max) {
  *   ZV3 1 <count> <digest8>
  *   <index> <id> <display name>
  */
+/* Hand written number parsers. sscanf() would drag in
+ * __isoc99_sscanf@GLIBC_2.7 and the camera's libc only needs GLIBC_2.4. */
+static int parse_dec(const char **p, unsigned long *out) {
+    unsigned long v = 0;
+    int any = 0;
+    while (**p >= '0' && **p <= '9') {
+        v = v * 10u + (unsigned long)(**p - '0');
+        (*p)++;
+        any = 1;
+    }
+    *out = v;
+    return any;
+}
+
+static int parse_hex(const char **p, unsigned long *out) {
+    unsigned long v = 0;
+    int any = 0;
+    for (;;) {
+        char c = **p;
+        int d;
+        if (c >= '0' && c <= '9') d = c - '0';
+        else if (c >= 'a' && c <= 'f') d = c - 'a' + 10;
+        else if (c >= 'A' && c <= 'F') d = c - 'A' + 10;
+        else break;
+        v = v * 16u + (unsigned long)d;
+        (*p)++;
+        any = 1;
+    }
+    *out = v;
+    return any;
+}
+
 static void load_manifest(void) {
     static char buf[4096];
     manifest_count = 0;
@@ -207,21 +239,38 @@ static void load_manifest(void) {
 
         if (first) {
             first = 0;
-            int count = 0;
-            unsigned digest = 0;
-            if (sscanf(line, "ZV3 %d %d %x", &count, &count, &digest) >= 2) {
-                manifest_count = count > 0 && count <= LOOK_MAX ? count : 0;
+            const char *q = line;
+            unsigned long count = 0, digest = 0;
+            if (q[0] == 'Z' && q[1] == 'V' && q[2] == '3') {
+                q += 3;
+                while (*q == ' ') q++;
+                if (parse_dec(&q, &count)) {
+                    while (*q == ' ') q++;
+                    parse_hex(&q, &digest);
+                    manifest_count = count > 0 && count <= LOOK_MAX ? (int)count : 0;
+                }
             }
         } else {
-            int index = 0;
+            const char *q = line;
+            unsigned long index = 0;
             char id[64], name[128];
             id[0] = name[0] = 0;
-            int got = sscanf(line, "%d %63s %127[^\n]", &index, id, name);
-            if (got >= 2 && index >= 0 && index < LOOK_MAX) {
-                utf8_clip(manifest_ids[index], sizeof manifest_ids[index], id,
-                          sizeof manifest_ids[index] - 1);
-                utf8_clip(manifest_names[index], sizeof manifest_names[index],
-                          got >= 3 ? name : id, sizeof manifest_names[index] - 1);
+            if (parse_dec(&q, &index) && index < LOOK_MAX) {
+                int i = 0, j = 0;
+                while (*q == ' ') q++;
+                while (*q && *q != ' ' && *q != '\n' && i < (int)sizeof id - 1)
+                    id[i++] = *q++;
+                id[i] = 0;
+                while (*q == ' ') q++;
+                while (*q && *q != '\n' && j < (int)sizeof name - 1)
+                    name[j++] = *q++;
+                name[j] = 0;
+                if (i > 0) {
+                    utf8_clip(manifest_ids[index], sizeof manifest_ids[index], id,
+                              sizeof manifest_ids[index] - 1);
+                    utf8_clip(manifest_names[index], sizeof manifest_names[index],
+                              j > 0 ? name : id, sizeof manifest_names[index] - 1);
+                }
             }
         }
         if (last) break;
@@ -247,11 +296,16 @@ static void load_strength(void) {
         while (*end && *end != '\n') end++;
         int last = (*end == 0);
         *end = 0;
-        int slot = 0, value = 0;
-        if (sscanf(line, "%d %d", &slot, &value) == 2 &&
-            slot >= 1 && slot <= LOOK_MAX &&
-            value >= LOOK_STR_MIN && value <= LOOK_STR_MAX)
-            ui.menu.strength[slot] = value;
+        const char *q = line;
+        unsigned long uslot = 0, uvalue = 0;
+        if (parse_dec(&q, &uslot)) {
+            while (*q == ' ') q++;
+            if (parse_dec(&q, &uvalue) &&
+                uslot >= 1 && uslot <= LOOK_MAX &&
+                uvalue >= (unsigned long)LOOK_STR_MIN &&
+                uvalue <= (unsigned long)LOOK_STR_MAX)
+                ui.menu.strength[(int)uslot] = (int)uvalue;
+        }
         if (last) break;
         line = end + 1;
     }
