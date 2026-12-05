@@ -1,0 +1,347 @@
+s=5 x=213 y=35 z=0 sel=0 str=10
+s=6 x=32767 y=32767 z=0 sel=0 str=10
+s=5 x=200 y=35 z=0 sel=0 str=10
+s=6 x=32767 y=32767 z=0 sel=0 str=10
+s=5 x=145 y=110 z=0 sel=0 str=10
+s=6 x=32767 y=32767 z=1 sel=0 str=10
+s=5 x=112 y=439 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=7 sel=1 str=10
+s=5 x=107 y=108 z=0 sel=0 str=10
+s=6 x=32767 y=32767 z=1 sel=0 str=10
+s=5 x=95 y=39 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=0 sel=1 str=10
+s=5 x=122 y=437 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=7 sel=1 str=10
+s=5 x=112 y=39 z=0 sel=0 str=10
+s=6 x=32767 y=32767 z=0 sel=0 str=10
+s=5 x=213 y=37 z=0 sel=0 str=10
+s=6 x=32767 y=32767 z=0 sel=0 str=10
+s=5 x=117 y=58 z=0 sel=0 str=10
+s=6 x=32767 y=32767 z=0 sel=0 str=10
+s=5 x=125 y=67 z=0 sel=0 str=10
+s=6 x=32767 y=32767 z=0 sel=0 str=10
+s=5 x=110 y=46 z=0 sel=0 str=10
+s=6 x=32767 y=32767 z=0 sel=0 str=10
+s=5 x=117 y=135 z=0 sel=0 str=10
+s=6 x=32767 y=32767 z=0 sel=0 str=10
+s=5 x=117 y=434 z=0 sel=0 str=10
+s=6 x=32767 y=32767 z=7 sel=0 str=10
+s=5 x=120 y=434 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=7 sel=1 str=10
+s=5 x=137 y=437 z=0 sel=0 str=10
+s=6 x=32767 y=32767 z=7 sel=0 str=10
+s=5 x=210 y=35 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=0 sel=1 str=10
+s=5 x=351 y=439 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=0 sel=1 str=10
+s=5 x=358 y=439 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=0 sel=1 str=10
+s=5 x=494 y=435 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=0 sel=1 str=10
+s=5 x=494 y=435 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=0 sel=1 str=10
+s=5 x=107 y=116 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=1 sel=1 str=10
+s=5 x=130 y=48 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=0 sel=1 str=10
+s=5 x=205 y=35 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=0 sel=1 str=10
+s=5 x=165 y=35 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=0 sel=1 str=10
+s=5 x=117 y=437 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=7 sel=1 str=10
+s=5 x=140 y=439 z=0 sel=0 str=10
+s=6 x=32767 y=32767 z=7 sel=0 str=10
+s=5 x=526 y=435 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=0 sel=1 str=10
+s=5 x=551 y=439 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=0 sel=1 str=10
+s=5 x=135 y=439 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=7 sel=1 str=10
+s=5 x=147 y=439 z=0 sel=0 str=10
+s=6 x=32767 y=32767 z=7 sel=0 str=10
+s=5 x=215 y=437 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=7 sel=1 str=10
+s=5 x=228 y=35 z=0 sel=0 str=10
+s=6 x=32767 y=32767 z=0 sel=0 str=10
+s=5 x=243 y=35 z=0 sel=0 str=10
+s=6 x=32767 y=32767 z=0 sel=0 str=10
+s=5 x=225 y=35 z=0 sel=0 str=10
+s=6 x=32767 y=32767 z=0 sel=0 str=10
+s=5 x=160 y=441 z=0 sel=0 str=10
+s=6 x=32767 y=32767 z=7 sel=0 str=10
+s=5 x=353 y=246 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=0 sel=1 str=10
+s=5 x=57 y=140 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=0 sel=1 str=10
+s=5 x=112 y=124 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=0 sel=1 str=10
+s=5 x=105 y=114 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=1 sel=1 str=10
+s=5 x=110 y=167 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=0 sel=1 str=10
+s=5 x=92 y=110 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=1 sel=1 str=10
+s=5 x=120 y=54 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=0 sel=1 str=10
+s=5 x=110 y=116 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=1 sel=1 str=10
+s=5 x=85 y=187 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=0 sel=1 str=10
+s=5 x=531 y=434 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=0 sel=1 str=10
+s=5 x=541 y=441 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=0 sel=1 str=10
+s=5 x=526 y=439 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=0 sel=1 str=10
+s=5 x=539 y=430 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=0 sel=1 str=10
+s=5 x=536 y=432 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=0 sel=1 str=10
+s=5 x=531 y=441 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=0 sel=1 str=10
+s=5 x=203 y=37 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=0 sel=1 str=10
+s=5 x=213 y=39 z=0 sel=1 str=10
+s=6 x=32767 y=32767 z=0 sel=1 str=10
+attach looks=18
+s=5 x=132 y=114 z0=0 z=1 sel=0 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=1 str=10 n=18
+s=5 x=120 y=146 z0=0 z=1 sel=1 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=2 str=10 n=18
+s=5 x=122 y=197 z0=0 z=1 sel=2 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=3 str=10 n=18
+s=5 x=135 y=238 z0=0 z=1 sel=3 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=4 str=10 n=18
+s=5 x=122 y=210 z0=0 z=1 sel=4 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=3 str=10 n=18
+s=5 x=115 y=146 z0=0 z=1 sel=3 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=2 str=10 n=18
+s=5 x=110 y=122 z0=0 z=1 sel=2 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=1 str=10 n=18
+s=5 x=115 y=148 z0=0 z=1 sel=1 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=2 str=10 n=18
+s=5 x=130 y=201 z0=0 z=1 sel=2 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=3 str=10 n=18
+s=5 x=122 y=244 z0=0 z=1 sel=3 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=4 str=10 n=18
+s=5 x=125 y=306 z0=0 z=1 sel=4 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=5 str=10 n=18
+s=5 x=120 y=338 z0=0 z=1 sel=5 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=6 str=10 n=18
+s=5 x=77 y=415 z0=0 z=3 sel=6 str=10 n=18
+s=6 x=32767 y=32767 z0=3 z=0 sel=6 str=10 n=18
+s=5 x=90 y=110 z0=0 z=1 sel=6 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=7 str=10 n=18
+s=5 x=112 y=154 z0=0 z=1 sel=7 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=8 str=10 n=18
+s=5 x=95 y=208 z0=0 z=1 sel=8 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=9 str=10 n=18
+s=5 x=102 y=234 z0=0 z=1 sel=9 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=10 str=10 n=18
+s=5 x=105 y=302 z0=0 z=1 sel=10 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=11 str=10 n=18
+s=5 x=105 y=249 z0=0 z=1 sel=11 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=10 str=10 n=18
+s=5 x=67 y=191 z0=0 z=1 sel=10 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=9 str=10 n=18
+s=5 x=100 y=242 z0=0 z=1 sel=9 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=10 str=10 n=18
+s=5 x=100 y=296 z0=0 z=1 sel=10 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=11 str=10 n=18
+s=5 x=90 y=244 z0=0 z=1 sel=11 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=10 str=10 n=18
+s=5 x=115 y=326 z0=0 z=1 sel=10 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=12 str=10 n=18
+s=5 x=85 y=415 z0=0 z=3 sel=12 str=10 n=18
+s=6 x=32767 y=32767 z0=3 z=0 sel=12 str=10 n=18
+s=5 x=120 y=99 z0=0 z=1 sel=12 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=13 str=10 n=18
+s=5 x=117 y=144 z0=0 z=1 sel=13 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=14 str=10 n=18
+s=5 x=112 y=202 z0=0 z=1 sel=14 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=15 str=10 n=18
+s=5 x=112 y=240 z0=0 z=1 sel=15 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=16 str=10 n=18
+s=5 x=112 y=276 z0=0 z=1 sel=16 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=17 str=10 n=18
+s=5 x=145 y=321 z0=0 z=1 sel=17 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=18 str=10 n=18
+s=5 x=77 y=420 z0=0 z=3 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=3 z=0 sel=18 str=10 n=18
+s=5 x=82 y=402 z0=0 z=3 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=3 z=0 sel=18 str=10 n=18
+s=5 x=82 y=407 z0=0 z=3 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=3 z=0 sel=18 str=10 n=18
+s=5 x=82 y=411 z0=0 z=3 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=3 z=0 sel=18 str=10 n=18
+s=5 x=85 y=415 z0=0 z=3 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=3 z=0 sel=18 str=10 n=18
+s=5 x=87 y=418 z0=0 z=3 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=3 z=0 sel=18 str=10 n=18
+s=5 x=87 y=418 z0=0 z=3 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=3 z=0 sel=18 str=10 n=18
+s=5 x=87 y=415 z0=0 z=3 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=3 z=0 sel=18 str=10 n=18
+s=5 x=90 y=413 z0=0 z=3 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=3 z=0 sel=18 str=10 n=18
+s=5 x=75 y=417 z0=0 z=3 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=3 z=0 sel=18 str=10 n=18
+s=5 x=90 y=428 z0=0 z=0 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=0 z=0 sel=18 str=10 n=18
+s=5 x=95 y=420 z0=0 z=3 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=3 z=0 sel=18 str=10 n=18
+s=5 x=82 y=340 z0=0 z=1 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=18 str=10 n=18
+s=5 x=77 y=379 z0=0 z=2 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=2 z=0 sel=18 str=10 n=18
+s=5 x=67 y=356 z0=0 z=0 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=0 z=0 sel=18 str=10 n=18
+s=5 x=75 y=370 z0=0 z=2 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=2 z=0 sel=18 str=10 n=18
+s=5 x=82 y=368 z0=0 z=2 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=2 z=0 sel=18 str=10 n=18
+s=5 x=80 y=370 z0=0 z=2 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=2 z=0 sel=18 str=10 n=18
+s=5 x=75 y=377 z0=0 z=2 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=2 z=0 sel=18 str=10 n=18
+s=5 x=92 y=377 z0=0 z=2 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=2 z=0 sel=18 str=10 n=18
+s=5 x=85 y=418 z0=0 z=3 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=3 z=0 sel=18 str=10 n=18
+s=5 x=82 y=418 z0=0 z=3 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=3 z=0 sel=18 str=10 n=18
+s=5 x=80 y=417 z0=0 z=3 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=3 z=0 sel=18 str=10 n=18
+s=5 x=521 y=430 z0=0 z=6 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=6 z=0 sel=18 str=10 n=18
+s=5 x=185 y=35 z0=0 z=8 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=8 z=0 sel=18 str=10 n=18
+s=5 x=77 y=381 z0=0 z=2 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=2 z=0 sel=18 str=10 n=18
+s=5 x=95 y=368 z0=0 z=2 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=2 z=0 sel=18 str=10 n=18
+s=5 x=90 y=366 z0=0 z=2 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=2 z=0 sel=18 str=10 n=18
+s=5 x=80 y=355 z0=0 z=0 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=0 z=0 sel=18 str=10 n=18
+s=5 x=125 y=108 z0=0 z=1 sel=18 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=1 str=10 n=18
+s=5 x=115 y=140 z0=0 z=1 sel=1 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=2 str=10 n=18
+s=5 x=130 y=197 z0=0 z=1 sel=2 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=3 str=10 n=18
+s=5 x=135 y=231 z0=0 z=1 sel=3 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=4 str=10 n=18
+s=5 x=152 y=293 z0=0 z=1 sel=4 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=5 str=10 n=18
+s=5 x=135 y=330 z0=0 z=1 sel=5 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=6 str=10 n=18
+s=5 x=546 y=439 z0=0 z=6 sel=6 str=10 n=18
+s=6 x=32767 y=32767 z0=6 z=0 sel=6 str=10 n=18
+s=5 x=551 y=439 z0=0 z=6 sel=6 str=10 n=18
+s=6 x=32767 y=32767 z0=6 z=0 sel=6 str=10 n=18
+s=5 x=534 y=437 z0=0 z=6 sel=6 str=10 n=18
+s=6 x=32767 y=32767 z0=6 z=0 sel=6 str=10 n=18
+s=5 x=529 y=439 z0=0 z=6 sel=6 str=10 n=18
+s=6 x=32767 y=32767 z0=6 z=0 sel=6 str=10 n=18
+s=5 x=534 y=439 z0=0 z=6 sel=6 str=10 n=18
+s=6 x=32767 y=32767 z0=6 z=0 sel=6 str=10 n=18
+s=5 x=564 y=437 z0=0 z=0 sel=6 str=10 n=18
+s=6 x=32767 y=32767 z0=0 z=0 sel=6 str=10 n=18
+s=5 x=551 y=437 z0=0 z=6 sel=6 str=10 n=18
+s=6 x=32767 y=32767 z0=6 z=0 sel=6 str=10 n=18
+s=5 x=87 y=422 z0=0 z=3 sel=6 str=10 n=18
+s=6 x=32767 y=32767 z0=3 z=0 sel=6 str=10 n=18
+s=5 x=72 y=362 z0=0 z=2 sel=6 str=10 n=18
+s=6 x=32767 y=32767 z0=2 z=0 sel=6 str=10 n=18
+s=5 x=92 y=424 z0=0 z=3 sel=6 str=10 n=18
+s=6 x=32767 y=32767 z0=3 z=0 sel=6 str=10 n=18
+s=5 x=85 y=353 z0=0 z=1 sel=6 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=12 str=10 n=18
+s=5 x=102 y=353 z0=0 z=1 sel=12 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=12 str=10 n=18
+s=5 x=110 y=420 z0=0 z=3 sel=12 str=10 n=18
+s=6 x=32767 y=32767 z0=3 z=0 sel=12 str=10 n=18
+s=5 x=378 y=251 z0=0 z=0 sel=12 str=10 n=18
+s=6 x=32767 y=32767 z0=0 z=0 sel=12 str=10 n=18
+s=5 x=95 y=387 z0=0 z=0 sel=12 str=10 n=18
+s=6 x=32767 y=32767 z0=0 z=0 sel=12 str=10 n=18
+s=5 x=92 y=362 z0=0 z=2 sel=12 str=10 n=18
+s=6 x=32767 y=32767 z0=2 z=0 sel=12 str=10 n=18
+s=5 x=85 y=375 z0=0 z=2 sel=12 str=10 n=18
+s=6 x=32767 y=32767 z0=2 z=0 sel=12 str=10 n=18
+s=5 x=75 y=355 z0=0 z=0 sel=12 str=10 n=18
+s=6 x=32767 y=32767 z0=0 z=0 sel=12 str=10 n=18
+s=5 x=85 y=364 z0=0 z=2 sel=12 str=10 n=18
+s=6 x=32767 y=32767 z0=2 z=0 sel=12 str=10 n=18
+s=5 x=115 y=107 z0=0 z=1 sel=12 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=1 str=10 n=18
+s=5 x=117 y=152 z0=0 z=1 sel=1 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=2 str=10 n=18
+s=5 x=95 y=206 z0=0 z=1 sel=2 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=3 str=10 n=18
+s=5 x=100 y=240 z0=0 z=1 sel=3 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=4 str=10 n=18
+s=5 x=125 y=287 z0=0 z=1 sel=4 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=5 str=10 n=18
+s=5 x=195 y=35 z0=0 z=8 sel=5 str=10 n=18
+s=6 x=32767 y=32767 z0=8 z=0 sel=5 str=10 n=18
+s=5 x=105 y=413 z0=0 z=3 sel=5 str=10 n=18
+s=6 x=32767 y=32767 z0=3 z=0 sel=5 str=10 n=18
+s=5 x=117 y=191 z0=0 z=1 sel=5 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=9 str=10 n=18
+s=5 x=125 y=249 z0=0 z=1 sel=9 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=10 str=10 n=18
+s=5 x=210 y=35 z0=0 z=8 sel=10 str=10 n=18
+s=6 x=32767 y=32767 z0=8 z=0 sel=10 str=10 n=18
+s=5 x=373 y=439 z0=0 z=5 sel=10 str=10 n=18
+s=6 x=32767 y=32767 z0=5 z=0 sel=10 str=9 n=18
+s=5 x=366 y=441 z0=0 z=5 sel=10 str=9 n=18
+s=6 x=32767 y=32767 z0=5 z=0 sel=10 str=8 n=18
+s=5 x=381 y=437 z0=0 z=5 sel=10 str=8 n=18
+s=6 x=32767 y=32767 z0=5 z=0 sel=10 str=7 n=18
+s=5 x=376 y=435 z0=0 z=5 sel=10 str=7 n=18
+s=6 x=32767 y=32767 z0=5 z=0 sel=10 str=6 n=18
+s=5 x=393 y=437 z0=0 z=5 sel=10 str=6 n=18
+s=6 x=32767 y=32767 z0=5 z=0 sel=10 str=5 n=18
+s=5 x=381 y=439 z0=0 z=5 sel=10 str=5 n=18
+s=6 x=32767 y=32767 z0=5 z=0 sel=10 str=4 n=18
+s=5 x=549 y=439 z0=0 z=6 sel=10 str=4 n=18
+s=6 x=32767 y=32767 z0=6 z=0 sel=10 str=5 n=18
+s=5 x=544 y=437 z0=0 z=6 sel=10 str=5 n=18
+s=6 x=32767 y=32767 z0=6 z=0 sel=10 str=6 n=18
+s=5 x=551 y=441 z0=0 z=6 sel=10 str=6 n=18
+s=6 x=32767 y=32767 z0=6 z=0 sel=10 str=7 n=18
+s=5 x=551 y=434 z0=0 z=6 sel=10 str=7 n=18
+s=6 x=32767 y=32767 z0=6 z=0 sel=10 str=8 n=18
+s=5 x=546 y=435 z0=0 z=6 sel=10 str=8 n=18
+s=6 x=32767 y=32767 z0=6 z=0 sel=10 str=9 n=18
+s=5 x=531 y=437 z0=0 z=6 sel=10 str=9 n=18
+s=6 x=32767 y=32767 z0=6 z=0 sel=10 str=10 n=18
+s=5 x=529 y=439 z0=0 z=6 sel=10 str=10 n=18
+s=6 x=32767 y=32767 z0=6 z=0 sel=10 str=10 n=18
+s=5 x=411 y=437 z0=0 z=4 sel=10 str=1 n=18
+s=6 x=32767 y=32767 z0=4 z=0 sel=10 str=1 n=18
+s=5 x=413 y=430 z0=0 z=4 sel=10 str=1 n=18
+s=6 x=32767 y=32767 z0=4 z=0 sel=10 str=1 n=18
+s=5 x=403 y=441 z0=0 z=5 sel=10 str=1 n=18
+s=6 x=32767 y=32767 z0=5 z=0 sel=10 str=1 n=18
+s=5 x=486 y=439 z0=0 z=4 sel=10 str=9 n=18
+s=6 x=32767 y=32767 z0=4 z=0 sel=10 str=9 n=18
+s=5 x=561 y=437 z0=0 z=0 sel=10 str=9 n=18
+s=6 x=32767 y=32767 z0=0 z=0 sel=10 str=9 n=18
+s=5 x=458 y=439 z0=0 z=4 sel=10 str=6 n=18
+s=6 x=32767 y=32767 z0=4 z=0 sel=10 str=6 n=18
+s=5 x=436 y=437 z0=0 z=4 sel=10 str=4 n=18
+s=6 x=32767 y=32767 z0=4 z=0 sel=10 str=4 n=18
+s=5 x=546 y=439 z0=0 z=6 sel=10 str=4 n=18
+s=6 x=32767 y=32767 z0=6 z=0 sel=10 str=5 n=18
+s=5 x=376 y=191 z0=0 z=0 sel=10 str=5 n=18
+s=6 x=32767 y=32767 z0=0 z=0 sel=10 str=5 n=18
+s=5 x=529 y=439 z0=0 z=6 sel=10 str=5 n=18
+s=6 x=32767 y=32767 z0=6 z=0 sel=10 str=6 n=18
+s=5 x=544 y=373 z0=0 z=0 sel=10 str=6 n=18
+s=6 x=32767 y=32767 z0=0 z=0 sel=10 str=6 n=18
+s=5 x=549 y=439 z0=0 z=6 sel=10 str=6 n=18
+s=6 x=32767 y=32767 z0=6 z=0 sel=10 str=7 n=18
