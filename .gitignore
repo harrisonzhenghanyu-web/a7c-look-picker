@@ -3,10 +3,6 @@ build/
 logs/
 backups/
 
-# 上游派生的滤镜包：授权归属未定（上游代码 GPL-3.0，滤镜数据另有条款），暂不入库。
-# 归属确定后删掉这一行再 git add。生成方式见 packages/upstream/README.md。
-packages/upstream/*.bin
-
 # python
 __pycache__/
 *.pyc

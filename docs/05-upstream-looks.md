@@ -184,8 +184,10 @@ fingerprint = CRC32( 文件头 20 B  || 每条记录的载荷 2152 B（不含记
   * 理光 GR III 6 款与徕卡 M8 / D-Lux 7 以 Adobe Camera Matching 配置文件为拟合参考。
 * 本仓自身是 PolyForm Noncommercial 1.0.0，**没有**并入任何 GPL-3.0 源码；
   `vendor/zvc_fl4.ko` 来自上游早期的 MIT 分支，按原 NOTICE 分发。
-* **当前状态：这些 `.bin` 尚未纳入版本控制**，等授权归属确定后再决定是否入库
-  （详见 `packages/upstream/README.md`）。
+* **当前状态：这 6 套 `.bin` 已纳入本仓版本控制**，作为独立数据文件随仓分发；
+  逐档的来源、上游发布件与转换件的 SHA-256 见 `packages/upstream/README.md`，
+  根目录 `NOTICE` 也有对应声明。上游发布件可用
+  `tools/fetch_upstream_looks.py` 一条命令重新拉取并校验。
 
 ## 九、验证状态
 
