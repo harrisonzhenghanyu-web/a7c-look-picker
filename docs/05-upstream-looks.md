@@ -61,6 +61,13 @@
 
 转换器：`tools/v3_package.py from-v2 <上游包> <输出>`
 
+一键取件（按发布 tag 下载 + 校验 SHA-256 + 转换）：
+
+```
+python tools/fetch_upstream_looks.py            # 全部包
+python tools/fetch_upstream_looks.py --list     # 只看清单
+```
+
 ## 四、转换结果怎么验的
 
 上游自己的数据同时提供了两个方向的交叉验证：

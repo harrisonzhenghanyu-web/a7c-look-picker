@@ -22,8 +22,13 @@
 ## 现状
 
 **这些 `.bin` 目前未纳入版本控制**，等授权归属（是否入库、以何种许可标注）确定后再定。
-需要的文件可以用上游发布件重新生成：
+需要时用一条命令从上游发布件重新拉取、校验并转换：
 
 ```
-python tools/v3_package.py from-v2 <上游 .bin> packages/upstream/<名字>.bin
+python tools/fetch_upstream_looks.py            # 全部 9 个包（含两代富士包与 v0.2.2 的 v1 包）
+python tools/fetch_upstream_looks.py --list     # 只看清单与 SHA-256
+python tools/fetch_upstream_looks.py fuji-complete-12
 ```
+
+脚本按发布 tag 取件、逐个核对 SHA-256，再用与 `tools/v3_package.py from-v2` 相同的
+代码转换（已验证：拉回来的包与本目录里的包指纹一致，例如富士 12 档 = `64c61c47`）。
