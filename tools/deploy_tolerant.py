@@ -24,8 +24,8 @@ import time
 from io import BytesIO
 from pathlib import Path
 
-HOST = r"C:\Users\z\a7c-work\zv-e10-toolkit-main\linux\host"
-VENDOR = r"C:\Users\z\a7c-work\zv-e10-toolkit-main\linux\vendor\Sony-PMCA-RE"
+HOST = os.path.expanduser(r"~\a7c-work\zv-e10-toolkit-main\linux\host")
+VENDOR = os.path.expanduser(r"~\a7c-work\zv-e10-toolkit-main\linux\vendor\Sony-PMCA-RE")
 os.environ.setdefault("A7C_TOOLKIT_HOST", HOST)
 for _p in (HOST, VENDOR):
     if _p not in sys.path:

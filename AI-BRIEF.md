@@ -69,9 +69,9 @@ FD_APPLY(packed, slot+1)        选档（0 = 关）
 ## 四、常用命令
 
 ```powershell
-$env:A6400_REPO="C:\Users\z\Documents\ChatGPT\A7C刷机\source-archive\A6400-Extra-Menu-main"
-$env:A7C_ROOT="C:\Users\z\Documents\ChatGPT\A7C刷机"
-$env:A7C_TOOLKIT_HOST="C:\Users\z\a7c-work\zv-e10-toolkit-main\linux\host"
+$env:A6400_REPO="$env:USERPROFILE\Documents\ChatGPT\A7C刷机\source-archive\A6400-Extra-Menu-main"
+$env:A7C_ROOT="$env:USERPROFILE\Documents\ChatGPT\A7C刷机"
+$env:A7C_TOOLKIT_HOST="$env:USERPROFILE\a7c-work\zv-e10-toolkit-main\linux\host"
 cd D:\A7C项目开发\a7c-look-v3
 ```
 

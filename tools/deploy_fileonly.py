@@ -9,6 +9,7 @@ Safety: the module currently on the body is read back and kept in
 backups/ before anything is written, so a bad write can be undone over the same
 channel (service mode lives in the firmware, not the UI that we replace).
 """
+import os
 import hashlib
 import sys
 import time
@@ -35,7 +36,7 @@ import deploy_tolerant as dt  # noqa: E402
 
 dt.install_tolerant()
 
-HOST = r"C:\Users\z\a7c-work\zv-e10-toolkit-main\linux\host"
+HOST = os.path.expanduser(r"~\a7c-work\zv-e10-toolkit-main\linux\host")
 if HOST not in sys.path:
     sys.path.insert(0, HOST)
 

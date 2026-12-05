@@ -14,8 +14,8 @@ from io import BytesIO
 from pathlib import Path
 
 HOST = os.environ.get(
-    "A7C_TOOLKIT_HOST", r"C:\Users\z\a7c-work\zv-e10-toolkit-main\linux\host")
-VENDOR = r"C:\Users\z\a7c-work\zv-e10-toolkit-main\linux\vendor\Sony-PMCA-RE"
+    "A7C_TOOLKIT_HOST", os.path.expanduser(r"~\a7c-work\zv-e10-toolkit-main\linux\host"))
+VENDOR = os.path.expanduser(r"~\a7c-work\zv-e10-toolkit-main\linux\vendor\Sony-PMCA-RE")
 for _p in (HOST, VENDOR):
     if _p not in sys.path:
         sys.path.insert(0, _p)

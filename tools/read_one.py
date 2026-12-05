@@ -1,4 +1,5 @@
 """Print one file from the body verbatim (FileControl only)."""
+import os
 import sys
 from io import BytesIO
 from pathlib import Path
@@ -20,7 +21,7 @@ import deploy_tolerant as dt  # noqa: E402
 
 dt.install_tolerant()
 
-HOST = r"C:\Users\z\a7c-work\zv-e10-toolkit-main\linux\host"
+HOST = os.path.expanduser(r"~\a7c-work\zv-e10-toolkit-main\linux\host")
 if HOST not in sys.path:
     sys.path.insert(0, HOST)
 

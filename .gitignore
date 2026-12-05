@@ -8,6 +8,10 @@ backups/
 # real session
 backup/body-pre-v3/
 
+# the raw read-out of the camera's own /etc/a6400-autoexec.so is kept for
+# provenance only (see boot/hook/README.md) and must never be committed
+boot/hook/upstream/
+
 # python
 __pycache__/
 *.pyc

@@ -30,9 +30,9 @@ ROOT = SRC_DIR.parent
 
 A6400 = Path(os.environ.get(
     "A6400_REPO",
-    r"C:\Users\z\Documents\ChatGPT\A7C刷机\source-archive\A6400-Extra-Menu-main"))
+    os.path.expanduser(r"~\Documents\ChatGPT\A7C刷机\source-archive\A6400-Extra-Menu-main")))
 CAM = Path(os.environ.get(
-    "A7C_ROOT", r"C:\Users\z\Documents\ChatGPT\A7C刷机"))
+    "A7C_ROOT", os.path.expanduser(r"~\Documents\ChatGPT\A7C刷机")))
 REPO = A6400 / "camera"
 LIBS = CAM / "a7c-live-libs"
 OUT = ROOT / "build"

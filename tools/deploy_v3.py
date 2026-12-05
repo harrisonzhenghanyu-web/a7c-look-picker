@@ -37,7 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import v3_package as vpkg  # noqa: E402
 
 HOST = os.environ.get(
-    "A7C_TOOLKIT_HOST", r"C:\Users\z\a7c-work\zv-e10-toolkit-main\linux\host")
+    "A7C_TOOLKIT_HOST", os.path.expanduser(r"~\a7c-work\zv-e10-toolkit-main\linux\host"))
 if HOST not in sys.path:
     sys.path.insert(0, HOST)
 
