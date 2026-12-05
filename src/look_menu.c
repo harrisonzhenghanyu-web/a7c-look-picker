@@ -183,8 +183,10 @@ unsigned look_v3_touch(struct look_v3 *m, int down, int x, int y) {
             m->zone = LZ_CLOSE;
         } else if (y >= TOGGLE_Y0 && y < TOGGLE_Y1) {
             m->zone = LZ_TOGGLE;
-        } else if (y >= PREV_Y0 && y < NEXT_Y1) {
-            m->zone = (y < NEXT_Y0) ? LZ_PREV : LZ_NEXT;
+        } else if (y >= PREV_Y0 && y < PREV_Y1) {
+            m->zone = LZ_PREV;
+        } else if (y >= NEXT_Y0 && y < NEXT_Y1) {
+            m->zone = LZ_NEXT;
         } else {
             int row = look_v3_row_at(look_v3_page_top(m), m->count, x, y);
             if (row >= 0) {

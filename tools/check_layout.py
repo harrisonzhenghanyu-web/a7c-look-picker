@@ -80,14 +80,19 @@ def main() -> int:
         if y0 < 0:
             errors.append(f"{name} starts above the frame")
 
-    if d["PREV_Y0"] != d["LIST_Y0"] + d["LOOK_ROWS"] * d["ROW_STEP"]:
-        errors.append("the pager does not start right below the list")
+    list_end = d["LIST_Y0"] + d["LOOK_ROWS"] * d["ROW_STEP"]
+    if d["PREV_Y0"] < list_end:
+        errors.append("the pager overlaps the list")
+    if d["PREV_Y0"] - list_end > 12:
+        errors.append("the pager drifts away from the list")
     if d["ROW_STEP"] - d["ROW_H"] < 2:
         errors.append("row height leaves no gap between rows")
     if d["ROW_H"] < 40:
         errors.append(f"rows are {d['ROW_H']} px tall, too small for a finger")
-    if d["PAGER_DIV_Y"] != d["PREV_Y1"] or d["PAGER_DIV_Y"] != d["NEXT_Y0"]:
-        errors.append("the pager separator must sit between the two pager buttons")
+    if d["NEXT_Y0"] - d["PREV_Y1"] < 12:
+        errors.append("the two pager buttons need a visible gap between them")
+    if abs(d["PAGER_DIV_Y"] * 2 - (d["PREV_Y1"] + d["NEXT_Y0"])) > 1:
+        errors.append("the pager separator must sit in the middle of the gap")
     if d["CLOSE_X1"] > d["INNER_X1"] or d["CLOSE_X0"] < d["INNER_X0"]:
         errors.append("the close button leaves the padded area")
     if d["ROW_X0"] < d["RAIL_X0"] or d["ROW_X1"] > d["RAIL_X1"]:
@@ -124,7 +129,7 @@ def main() -> int:
           f"step {d['ROW_STEP']} px, list {d['LIST_Y0']}.."
           f"{d['LIST_Y0'] + d['LOOK_ROWS'] * d['ROW_STEP']}")
     print(f"  pager       {d['PREV_Y0']}..{d['PREV_Y1']} / {d['NEXT_Y0']}..{d['NEXT_Y1']} "
-          f"(separator at {d['PAGER_DIV_Y']})")
+          f"(gap {d['NEXT_Y0'] - d['PREV_Y1']} px, separator at {d['PAGER_DIV_Y']})")
     print(f"  toggle      {d['TOGGLE_Y0']}..{d['TOGGLE_Y1']}")
     print(f"  strength    bar {d['STR_BAR_X0']}..{d['STR_BAR_X1']} "
           f"x {d['STR_BAR_Y0']}..{d['STR_BAR_Y1']}, track {d['TRACK_X0']}..{d['TRACK_X1']} "
