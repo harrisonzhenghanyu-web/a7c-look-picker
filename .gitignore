@@ -1,6 +1,5 @@
-# build output
+# build output (the released artifacts in dist/ are tracked)
 build/
-dist/
 logs/
 backups/
 

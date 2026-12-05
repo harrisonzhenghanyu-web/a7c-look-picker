@@ -1,0 +1,12 @@
+# keep line endings as they are: the boot scripts and the loader
+# are uploaded to a Linux camera and CRLF would break them
+* text=auto eol=lf
+*.sh text eol=lf
+*.c text eol=lf
+*.h text eol=lf
+*.py text eol=lf
+*.req binary
+*.ko binary
+*.so binary
+*.bin binary
+*.elf binary
