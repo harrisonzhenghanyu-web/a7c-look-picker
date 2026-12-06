@@ -470,6 +470,17 @@ static void draw(void) {
         int y = LIST_Y0 + row * ROW_STEP;
         int picked = (current > 0 && current - 1 == index);
         int down = (m->zone == LZ_ROW && m->zone_row == row);
+        if (index >= manifest_count) {
+            /* No look in this row: no box either. An empty frame looks
+             * like a button that does nothing. */
+            place(ui.row_box[row], 0, 0, 0, 0, 0);
+            place(ui.row_accent[row], 0, 0, 0, 0, 0);
+            ui.texts[LBL_ROW0 + row][0] = 0;
+            place(ui.labels[LBL_ROW0 + row], 1, ROW_TEXT_X, y + ROW_TEXT_DY,
+                  ROW_TEXT_W, 24);
+            ui.set_text(ui.labels[LBL_ROW0 + row], ui.texts[LBL_ROW0 + row]);
+            continue;
+        }
         place(ui.row_box[row], 0, ROW_X0, y, ROW_X1 - ROW_X0, ROW_H);
         style(ui.row_box[row],
               down ? C_ROW_DOWN : (picked ? C_ROW_PICK : C_ROW_IDLE),
@@ -478,13 +489,9 @@ static void draw(void) {
         ui.set_color(ui.row_accent[row], (picked || down) ? C_ACCENT : C_ACCENT_DIM);
 
         char line[48];
-        if (index >= manifest_count) {
-            ui.texts[LBL_ROW0 + row][0] = 0;
-        } else {
-            snprintf(line, sizeof line, "%d %s", index + 1, short_name_of(index));
-            manifest_utf8_clip(ui.texts[LBL_ROW0 + row],
-                               sizeof ui.texts[LBL_ROW0 + row], line, 36);
-        }
+        snprintf(line, sizeof line, "%d %s", index + 1, short_name_of(index));
+        manifest_utf8_clip(ui.texts[LBL_ROW0 + row],
+                           sizeof ui.texts[LBL_ROW0 + row], line, 36);
         place(ui.labels[LBL_ROW0 + row], 1, ROW_TEXT_X, y + ROW_TEXT_DY,
               ROW_TEXT_W, 24);
         ui.set_text(ui.labels[LBL_ROW0 + row], ui.texts[LBL_ROW0 + row]);

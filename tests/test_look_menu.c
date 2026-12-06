@@ -168,6 +168,17 @@ int main(void) {
     change = tap(&m, SEG_ON_TAP, SEG_Y0 + 4);
     CHECK(m.sel == 1, "the switch brings the same look back, got %d", m.sel);
 
+    /* A switch that lights up and does nothing is the worst kind of
+     * control: with nothing picked yet, "开" turns the first look of the
+     * page on. */
+    look_v3_init(&m, 18);
+    m.visible = 1;
+    look_v3_arm(&m);
+    change = tap(&m, SEG_ON_TAP, SEG_Y0 + 4);
+    CHECK((change & LOOK_APPLIED) != 0, "the switch reports a change");
+    CHECK(m.sel == 1, "the first look is on, got %d", m.sel);
+    CHECK(m.last == 1, "the pick is remembered");
+
     /* the two segments are told apart by the row of the switch */
     look_v3_init(&m, 18);
     m.visible = 1;

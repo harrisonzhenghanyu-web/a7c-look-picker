@@ -41,7 +41,7 @@
 
 | 项 | 结果 |
 | --- | --- |
-| 主机单测 | 409 项 0 失败（菜单 161 / 包指纹 10 / 清单 106 / 简称 132） |
+| 主机单测 | 412 项 0 失败（菜单 164 / 包指纹 10 / 清单 106 / 简称 132） |
 | `tools/check_layout.py` | layout OK |
 | `tools/replay_touch.py` | 旧面板 360 次按压**全部零响应**；命中包络 67 个瞄准点**零丢失** |
 | `src/build_v3.py` | softfp（Cortex-A5 / VFPv3-D16 / 无 NEON）0 警告（`-Werror`） |

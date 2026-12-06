@@ -17,8 +17,8 @@
 
 *上面是**离线渲染的界面示意图**（几何与配色直接从 `src/look_menu.h` /
 `src/look_ui.c` 解析出来，不是手画的），不是真机截图——机身上所有标签同一字号、
-同一字色，层次靠底色、外框和位置做。V3.3 已装机验证，照片见
-[`docs/04-verified.md`](docs/04-verified.md) 第 7.14 节。*
+同一字色，层次靠底色、外框和位置做。V3.3 的**真机验证还没做**，
+离线验证记录见 [`docs/04-verified.md`](docs/04-verified.md) 第 7.14 节。*
 
 ---
 
@@ -147,7 +147,7 @@ python tools\deploy_v3_full.py --package packages\upstream\default-18-film.bin
 | 通俗简称显示 | ✅ **真机验证** |
 | 开机自启（钩子三件套） | ✅ 装机 + 冷启动复测通过（v2.2.1 起的 `/etc` 版钩子） |
 | 换滤镜包 | ✅ 七套包已在机身，改 `active` + 冷启动即可（**仍需连电脑**，见 INSTALL.md §7） |
-| 主机侧单测 | ✅ **409 项 0 失败**（菜单 161 / 包指纹 10 / 清单 106 / 简称 132） |
+| 主机侧单测 | ✅ **412 项 0 失败**（菜单 164 / 包指纹 10 / 清单 106 / 简称 132） |
 | 版式几何自检 | ✅ `tools/check_layout.py` 通过 |
 | ABI 门禁 | ✅ 浮层 / 装载器 / 注入器全部 PASS（softfp，无 NEON） |
 | SD 卡导入 | ⏮ 未开始（协议已就位，见 `docs/02-package-format.md`） |
@@ -211,7 +211,7 @@ tools/       deploy_v3_full.py  一次 service 会话写完 + 权限修复 + 回
              v3_package.py      ZVLOOK01 包工具（检查 / 提取 / 打包 / 转换）
              check_layout.py    版式几何自检
 tests/       test_look_menu.c / test_pkg_digest.c / test_manifest_parse.c /
-             test_short_names.c   共 410 项主机单测
+             test_short_names.c   共 412 项主机单测
 packages/    default-18.bin     从 V2 实机验证数据提取的 18 档包
              upstream/          上游 ZV-E10-Custom-LUT 的 6 套包（转换而来）
 vendor/      zvc_fl4.ko         V2 实机验证过的内核（v1，14252 B）

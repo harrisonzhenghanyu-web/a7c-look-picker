@@ -260,7 +260,7 @@ python tools\v3_package.py manifest packages\upstream\fuji-complete-12.bin
 
 | 文件 | 字节 | sha256（前 16 位） | md5 |
 | --- | --- | --- | --- |
-| `dist/a7c-look-v3.so` | 13532 | `8256c0fb2502c15c` | `fe95a94a1e77f395e70d71aef1f0de26` |
+| `dist/a7c-look-v3.so` | 13532 | `7f754f01ffa0db19` | `a515321ea076c19e0a38abf792e5a2d5` |
 | `dist/zvc_v3_loader.elf` | 5536 | `eaabe5da4e73a544` | `a685e6d092c780301126691d3fac22d3` |
 | `dist/a7c-look-guard.elf` | 17464 | `4d7551fd78628c8e` | `f796c88aea8b27a28d3391d15059fd1d` |
 | `dist/req-install.req` | 448 | `5bac94b70233c575` | `8335d838dfaf1db9ba6f8591d84f5030` |

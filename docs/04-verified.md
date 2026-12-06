@@ -418,8 +418,9 @@ md5 `e8b8a8362db53932b7ad9fb4d90970f8`）。
    所以 7.8 里核对过的 18 个档名，就是浮层里显示的档名。
 2. **机身跑的就是仓库这版**。`dist/a7c-look-v3.so` 的 md5 =
    `40067b956bd7f849480abb31cd5568c1`，与 7.7 装机时写进机身的 md5 一致。
-   （**V3.2 之后换了新浮层**，当前 `dist/a7c-look-v3.so` = 13532 B /
-   md5 `fe95a94a1e77f395e70d71aef1f0de26`，机身里跑的就是这一份，见 7.11。）
+   （**V3.2 之后又换了两次浮层**：V3.2 的 13532 B 那一份机身里在跑
+   （见 7.11），**V3.3 又重编了一次**，当前 `dist/a7c-look-v3.so` = 13532 B /
+   md5 `a515321ea076c19e0a38abf792e5a2d5` —— 字节数一样但内容不同，**装机前必须核对 md5**，见 7.14。）
 3. **新包第 1 页和旧包一样**。`default-18-film.bin` 的前 6 档是
    FL / FL2 / FL3 / IN / PT / Provia，和旧包 `default-18.bin` 的第 1 页完全
    相同；新增的 12 档（Classic Chrome、Classic Neg.、Reala Ace、
@@ -491,7 +492,7 @@ md5 `e8b8a8362db53932b7ad9fb4d90970f8`）。
 
 | 文件 | 字节 | md5 |
 | --- | --- | --- |
-| `a7c-look-v3.so` | 13532 | `fe95a94a1e77f395e70d71aef1f0de26` |
+| `a7c-look-v3.so` | 13532 | `a515321ea076c19e0a38abf792e5a2d5` |
 | `look-package.bin`（= `default-18-film.bin`） | 38832 | `9f680424a77fc0099733b8392ff2ad37` |
 | `zvc_v3_loader` | 5536 | `a685e6d092c780301126691d3fac22d3` |
 | `zvc-boot.sh` | 3360 | `2e4ad96257a52f3199e7ab50a17b4cc8` |
@@ -537,7 +538,7 @@ V3.0 是 V3 线的**首个发布版**（发布分支 `v3.0`）。发布前补做
 | 机身原样读出的 `/etc/a6400-autoexec.so`（写死 `/tmp` 的老版） | 只作溯源，已进 `.gitignore`，**不入库** |
 | 仓库里两份 `a6400-autoexec.so` 副本 | sha256 均为 `160971ca…` = **打过补丁的 `/etc` 发布版** |
 | 硬编码本机绝对路径 | 19 处改成 `os.path.expanduser` / `$env:USERPROFILE`，**本地解析结果逐条不变** |
-| 主机单测 | **410 项 0 失败** |
+| 主机单测 | **412 项 0 失败** |
 | `check_layout.py` | 通过 |
 | softfp 重编译 | 零警告（`-Werror`） |
 | ABI 闸门 | 浮层 shared PASS / 装载器 exec PASS / 注入器 exec PASS |
@@ -650,7 +651,7 @@ look picker 用的偏移完全一致 —— 上游每个按钮都描 1 px 边，
 
 | 项 | 结果 |
 | --- | --- |
-| 主机单测 | **409 项 0 失败**（菜单 161 / 包指纹 10 / 清单 106 / 简称 132） |
+| 主机单测 | **412 项 0 失败**（菜单 164 / 包指纹 10 / 清单 106 / 简称 132） |
 | `tools/check_layout.py` | layout OK |
 | `tools/replay_touch.py` | 见下 |
 | `src/build_v3.py` | softfp（Cortex-A5 / VFPv3-D16 / 无 NEON），`-Wall -Wextra -Werror` 0 警告 |
@@ -675,3 +676,7 @@ look picker 用的偏移完全一致 —— 上游每个按钮都描 1 px 边，
 3. 机身字号下最长的一行 `18 富士 Pro（标准）`（行宽 188 px）有没有被截断
    —— mock 出了 22 px 字号的最坏情况图（`docs/images/ui-v3.3-font22.png`），
    真机字号约 19–20 px，余量够，但要看一眼。
+4. **文字对齐对不对**：这一版第一次调用 `GEN_Label::setHorizontalAlign` /
+   `setVerticalAlign`（计数右对齐、开关与三键居中）。这两个符号以前没用过，
+   离线无法确认它们在机身字体上是否生效 —— 如果没生效，计数会变成左对齐、
+   三键的文字会靠左。

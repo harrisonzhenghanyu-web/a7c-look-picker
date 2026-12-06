@@ -159,7 +159,13 @@ unsigned look_v3_touch(struct look_v3 *m, int down, int x, int y) {
              * puts its tabs there: 开 turns the look on, 关 turns it off
              * but keeps the pick. */
             if (row == 0) {
-                if (!m->last) return LOOK_REDRAW;
+                if (!m->last) {
+                    /* Nothing has been picked yet. "开" turns the first
+                     * look of the page on, so the switch is never a
+                     * control that lights up and does nothing. */
+                    if (m->count <= 0) return LOOK_REDRAW;
+                    m->last = look_v3_page_top(m) + 1;
+                }
                 m->sel = m->last;      /* bring it back */
             } else {
                 m->sel = 0;           /* switch the look off, keep the pick */
