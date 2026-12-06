@@ -305,51 +305,46 @@ def main() -> int:
 
         if annotate:
             # Call-out boxes with the label in the live view, so nothing is
-            # written on top of the overlay itself.
+            # written on top of the overlay itself. The positions are
+            # fixed: an automatic layout puts two chips on top of each
+            # other as soon as the panel moves.
             cyan = (0, 226, 232, 255)
             chip_bg = (0, 20, 24, 210)
-            columns = (400, 250, 120)
-            taken = {c: [] for c in columns}
 
-            def place_chip(x_right, y_want, label):
-                for col in (x_right,) + tuple(c for c in columns if c != x_right):
-                    used = taken[col]
-                    for dy in (0, -19, 19, -38, 38, -57, 57, -76, 76, -95, 95):
-                        y = y_want + dy
-                        if y < 2 or y > 466:
-                            continue
-                        if any(abs(y - t) < 18 for t in used):
-                            continue
-                        used.append(y)
-                        w = text_w(draw, label, f_small)
-                        x = col - w
-                        draw.rectangle([x - 3, y - 1, col + 3, y + 17],
-                                       fill=chip_bg, outline=cyan)
-                        draw.text((x, y), label, font=f_small, fill=cyan)
-                        return
+            def chip(x_right, y, label):
+                w = text_w(draw, label, f_small)
+                x = x_right - w
+                draw.rectangle([x - 3, y - 1, x_right + 3, y + 17],
+                               fill=chip_bg, outline=cyan)
+                draw.text((x, y), label, font=f_small, fill=cyan)
+                return x - 3, y + 8
 
-            def box(x0, y0, x1, y1, label, x_right=400):
+            def box(x0, y0, x1, y1, label, x_right=400, chip_y=None):
                 draw.rectangle([x0, y0, x1, y1], outline=cyan, width=1)
-                place_chip(x_right, (y0 + y1) // 2 - 8, label)
+                if chip_y is None:
+                    chip_y = (y0 + y1) // 2 - 8
+                cx, cy = chip(x_right, chip_y, label)
+                draw.line([cx, cy, x1, cy], fill=cyan, width=1)
 
-            box(INNER_X0, d["TITLE_Y0"], INNER_X0 + 110, d["TITLE_Y1"], "标题")
+            box(INNER_X0, d["TITLE_Y0"], INNER_X0 + 110, d["TITLE_Y1"], "标题",
+                x_right=400, chip_y=6)
             box(d["COUNTER_X0"], d["TITLE_Y0"], d["COUNTER_X0"] + d["COUNTER_W"],
-                d["TITLE_Y1"], "位置计数")
-            box(d["SEG_ON_X0"], d["SEG_Y0"], d["SEG_ON_X1"], d["SEG_Y1"], "LOOK 开")
-            box(d["SEG_OFF_X0"], d["SEG_Y0"], d["SEG_OFF_X1"], d["SEG_Y1"], "LOOK 关")
+                d["TITLE_Y1"], "位置计数", x_right=250, chip_y=6)
+            box(d["SEG_ON_X0"], d["SEG_Y0"], d["SEG_ON_X1"], d["SEG_Y1"], "LOOK 开",
+                x_right=400, chip_y=40)
+            box(d["SEG_OFF_X0"], d["SEG_Y0"], d["SEG_OFF_X1"], d["SEG_Y1"], "LOOK 关",
+                x_right=250, chip_y=40)
             box(d["ROW_X0"], d["LIST_Y0"], d["ROW_X1"],
                 d["LIST_Y0"] + (rows - 1) * d["ROW_STEP"] + d["ROW_H"],
-                f"列表 {rows} 行 × {d['ROW_H']} px")
-            box(d["MINUS_X0"], d["STR_ROW_Y0"], d["MINUS_X1"], d["STR_ROW_Y1"], "减")
-            box(d["STR_LBL_X"], d["STR_ROW_Y0"], d["STR_LBL_X"] + d["STR_LBL_W"],
-                d["STR_ROW_Y1"], "强度")
-            box(d["PLUS_X0"], d["STR_ROW_Y0"], d["PLUS_X1"], d["STR_ROW_Y1"], "加")
-            box(d["TRACK_X0"], d["TRACK_Y0"], d["TRACK_X1"], d["TRACK_Y1"], "轨道")
-            box(d["BTN_PREV_X0"], d["BTN_Y0"], d["BTN_PREV_X1"], d["BTN_Y1"], "上页")
-            box(d["BTN_NEXT_X0"], d["BTN_Y0"], d["BTN_NEXT_X1"], d["BTN_Y1"], "下页")
-            box(d["BTN_CLOSE_X0"], d["BTN_Y0"], d["BTN_CLOSE_X1"], d["BTN_Y1"], "收起")
-            place_chip(400, 150, f"面板 {RAIL_X1 - RAIL_X0} px")
-            place_chip(400, 172, f"取景区 {RAIL_X0} px")
+                f"列表 {rows} 行 × {d['ROW_H']} px", x_right=400, chip_y=190)
+            box(d["MINUS_X0"], d["STR_ROW_Y0"], d["PLUS_X1"], d["STR_ROW_Y1"],
+                "强度行", x_right=250, chip_y=388)
+            box(d["TRACK_X0"], d["TRACK_Y0"], d["TRACK_X1"], d["TRACK_Y1"],
+                "轨道 10 段", x_right=250, chip_y=412)
+            box(d["BTN_PREV_X0"], d["BTN_Y0"], d["BTN_CLOSE_X1"], d["BTN_Y1"],
+                "底部三键", x_right=250, chip_y=436)
+            chip(400, 150, f"面板 {RAIL_X1 - RAIL_X0} px")
+            chip(400, 172, f"取景区 {RAIL_X0} px")
 
         out = outdir / f"ui-mock-{name}.png"
         img.convert("RGB").save(out)
