@@ -68,9 +68,9 @@ BOTTOM_NAME = {2: "上页", 3: "下页", 8: "收起"}
 
 # The body facts this tool checks against (see docs/04-verified.md 7.14.5).
 TOUCH_MAX_Y = 441
-# The track sits right above the buttons; a press there must still be
-# the track, never one of the buttons.
-TRACK_Y0, TRACK_Y1 = 356, 370
+# The slider sits right above the pager; a press there must still be
+# the slider, never one of the pager bars.
+TRACK_Y0, TRACK_Y1 = 362, 372
 # The lowest x the body has ever reported. Below that the panel is
 # untested, so a hit there would be a surprise, not a failure.
 LOWEST_X_SEEN = 37
@@ -214,10 +214,10 @@ def verdict(session: list[str], g: dict) -> tuple[str, list[str]]:
                  % min(p["x"] for p in ps))
 
     # 5. information: presses in the button band that hit nothing
-    band = [p for p in ps if p["y"] >= g["BTN_HIT_Y0"] and p["now"] == "NONE"]
+    band = [p for p in ps if p["y"] >= g["PREV_Y0"] and p["now"] == "NONE"]
     if band:
-        lines.append("  note: %d press(es) in the button band hit nothing "
-                     "(the 8 px gaps between the keys)" % len(band))
+        lines.append("  note: %d press(es) in the pager band hit nothing "
+                     "(the gap before the close button)" % len(band))
 
     return ("PASS" if ok else "FAIL"), lines
 
@@ -227,8 +227,8 @@ def selftest() -> int:
     g = read_defines(ROOT / "src" / "look_menu.h")
 
     good = ["attach looks=18"]
-    for x, y, z in ((36, 414, 2), (100, 410, 3), (180, 412, 8),
-                    (36, 362, 4), (36, 120, 1)):
+    for x, y, z in ((36, 390, 2), (100, 417, 3), (180, 390, 8),
+                    (100, 366, 4), (36, 120, 1)):
         good.append("s=5 x=%d y=%d z0=0 z=%d sel=1 str=10 n=18" % (x, y, z))
     state, lines = verdict(good, g)
     print("synthetic PASS case: %s" % state)
@@ -239,7 +239,7 @@ def selftest() -> int:
         return 1
 
     bad = ["attach looks=18"]
-    for x, y, z in ((36, 414, 2), (100, 410, 3), (36, 120, 1)):
+    for x, y, z in ((36, 390, 2), (100, 417, 3), (36, 120, 1)):
         bad.append("s=5 x=%d y=%d z0=0 z=%d sel=1 str=10 n=18" % (x, y, z))
     state, _ = verdict(bad, g)
     print("synthetic FAIL case: %s" % state)
@@ -250,8 +250,8 @@ def selftest() -> int:
     # a trace from the old build: the zones do not match the current
     # geometry, so it must not be judged as a failure of the new one
     stale = ["attach looks=18"]
-    for x, y, z in ((140, 52, 8), (82, 355, 2), (193, 400, 3),
-                    (72, 338, 1), (47, 114, 1)):
+    for x, y, z in ((36, 414, 2), (168, 370, 8), (110, 349, 0),
+                    (100, 410, 3), (36, 120, 1)):
         stale.append("s=5 x=%d y=%d z0=0 z=%d sel=1 str=10 n=18" % (x, y, z))
     state, lines = verdict(stale, g)
     print("synthetic stale-build case: %s" % state)
@@ -266,8 +266,8 @@ def selftest() -> int:
     # swallowed (the body drops it, so it reads as "no control"): that
     # must not be mistaken for another build
     swallowed = ["attach looks=18"]
-    for x, y, z in ((36, 414, 2), (100, 410, 3), (180, 412, 8),
-                    (36, 362, 4), (36, 120, 1)):
+    for x, y, z in ((36, 390, 2), (100, 417, 3), (180, 390, 8),
+                    (100, 366, 4), (36, 120, 1)):
         swallowed.append("s=5 x=%d y=%d z0=0 z=%d sel=1 str=10 n=18"
                          % (x, y, z))
     swallowed.append("s=5 x=36 y=114 z0=0 z=0 sel=1 str=10 n=18")
@@ -354,8 +354,9 @@ def main() -> int:
         return 2
 
     print("geometry : %s" % (ROOT / "src" / "look_menu.h"))
-    print("           buttons y %d..%d, hit zone y %d..%d"
-          % (g["BTN_Y0"], g["BTN_Y1"], g["BTN_HIT_Y0"], g["BTN_HIT_Y1"]))
+    print("           上页 y %d..%d, 下页 y %d..%d, 收起 x %d..%d"
+          % (g["PREV_Y0"], g["PREV_Y1"], g["NEXT_Y0"], g["NEXT_Y1"],
+             g["CLOSE_X0"], g["CLOSE_X1"]))
     print("trace    : %s" % path)
     print("sessions : %d (the last one is judged)" % len(sessions))
     for i, s in enumerate(sessions):

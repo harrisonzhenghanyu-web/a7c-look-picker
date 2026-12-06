@@ -208,37 +208,45 @@ unsigned look_v3_touch(struct look_v3 *m, int down, int x, int y) {
     m->zone = LZ_NONE;
     m->zone_row = -1;
 
-    /* The panel is the only thing that reacts. It sits on the right
+    /* The panel is the only thing that reacts. It sits on the left
      * of the frame, so a tap in the live view belongs to the camera and
      * must not reach a control: with a y-only test the tap-to-focus
      * gesture used to flip the LOOK switch.
      *
      * The bands are tested from the bottom up, because the bottom of the
      * screen is where the finger lands furthest from the spot it was
-     * aimed at: the three buttons reach 26 px above their own rectangle
-     * and must not steal the track above them. */
+     * aimed at: the lower row owns the press first.
+     *
+     * The pager sits in two rows. The close button takes the whole right
+     * column of both rows, the page buttons the rest of the width, so an
+     * aim that is 30 px to the right of the text of the upper button
+     * still reaches the upper button instead of the lower one. */
     if (x < RAIL_X0 || x >= RAIL_X1) return LOOK_REDRAW;
 
-    if (y >= BTN_HIT_Y0 && y < BTN_HIT_Y1) {
-        if (x >= BTN_PREV_X0 && x < BTN_PREV_X1) {
-            m->zone = LZ_PREV;
-        } else if (x >= BTN_NEXT_X0 && x < BTN_NEXT_X1) {
-            m->zone = LZ_NEXT;
-        } else if (x >= BTN_CLOSE_X0 && x < BTN_CLOSE_X1) {
+    if (y >= PREV_Y0 && y < NEXT_Y1) {
+        if (x >= CLOSE_X0 && x < CLOSE_X1) {
             m->zone = LZ_CLOSE;
+            return LOOK_REDRAW;
         }
+        if (y >= NEXT_Y0) {
+            if (x >= NEXT_X0 && x < NEXT_X1) m->zone = LZ_NEXT;
+            return LOOK_REDRAW;
+        }
+        if (x >= PREV_X0 && x < PREV_X1) m->zone = LZ_PREV;
         return LOOK_REDRAW;
     }
-    if (y >= TRACK_Y0 && y < TRACK_Y1) {
-        m->zone = LZ_TRACK;
-        m->dragging = 1;
-        return strength_delta(m, look_v3_strength_from_x(x) - look_v3_strength(m));
-    }
+    /* The strength row: the minus and the plus are 46 px wide, the
+     * slider in between answers over the whole box - the value included,
+     * so that no press in the strength row falls into a dead strip. */
     if (y >= STR_ROW_Y0 && y < STR_ROW_Y1) {
         if (x >= MINUS_HIT_X0 && x < MINUS_HIT_X1) {
             m->zone = LZ_MINUS;
         } else if (x >= PLUS_HIT_X0 && x < PLUS_HIT_X1) {
             m->zone = LZ_PLUS;
+        } else if (x >= TRACK_X0 && x < TRACK_X1) {
+            m->zone = LZ_TRACK;
+            m->dragging = 1;
+            return strength_delta(m, look_v3_strength_from_x(x) - look_v3_strength(m));
         }
         return LOOK_REDRAW;
     }

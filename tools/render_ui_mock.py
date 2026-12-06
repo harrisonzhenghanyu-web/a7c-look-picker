@@ -274,29 +274,29 @@ def main() -> int:
         blend(img, box, pal["STR"])
         frame(img, box, pal["STR_EDGE"])
         label = f"强度 {strength * 10}%"
-        text(img, (d["STR_LBL_X"] + d["LABEL_PAD"], d["STR_ROW_Y0"] + 1), label, F)
+        text(img, (d["STR_LBL_X"] + d["LABEL_PAD"], d["STR_ROW_Y0"] + 3), label, F)
 
         # the track: ten little boxes, so the steps are visible
         span = d["TRACK_X1"] - d["TRACK_X0"]
         for i in range(d["TRACK_SEGS"]):
             x0 = d["TRACK_X0"] + (i * span) // d["TRACK_SEGS"]
             x1 = d["TRACK_X0"] + ((i + 1) * span) // d["TRACK_SEGS"]
-            box = (x0 + 1, d["TRACK_Y0"] + 2, x1 - 1, d["TRACK_Y0"] + 2 + d["SEG_H"])
+            box = (x0 + 1, d["TRACK_Y0"], x1 - 1, d["TRACK_Y1"])
             lit = (i + 1) <= strength
             blend(img, box, pal["TRACK_ON"] if lit else pal["TRACK_OFF"])
             frame(img, box, pal["TRACK_ON_EDGE"] if lit else pal["TRACK_OFF_EDGE"])
 
-        # the three buttons at the bottom
+        # the pager at the bottom: two bars, one above the other, and
+        # the close button in the column on the right
         multi = len(looks) > rows
-        for x0, x1, label, live in (
-                (d["BTN_PREV_X0"], d["BTN_PREV_X1"], "上页", multi),
-                (d["BTN_NEXT_X0"], d["BTN_NEXT_X1"], "下页", multi),
-                (d["BTN_CLOSE_X0"], d["BTN_CLOSE_X1"], "收起", True)):
-            box = (x0, d["BTN_Y0"], x1, d["BTN_Y1"])
+        for x0, x1, y0, y1, label, live in (
+                (d["PREV_X0"], d["PREV_X1"], d["PREV_Y0"], d["PREV_Y1"], "上页", multi),
+                (d["NEXT_X0"], d["NEXT_X1"], d["NEXT_Y0"], d["NEXT_Y1"], "下页", multi),
+                (d["CLOSE_X0"], d["CLOSE_X1"], d["CLOSE_Y0"], d["CLOSE_Y1"], "收起", True)):
+            box = (x0, y0, x1, y1)
             blend(img, box, pal["BOX"] if live else pal["BOX_DIM"])
             frame(img, box, pal["BOX_EDGE"] if live else pal["BOX_DIM_EDGE"])
-            text(img, (x0 + d["LABEL_PAD"], d["BTN_Y0"] +
-                        (d["BTN_Y1"] - d["BTN_Y0"] - 24) // 2), label, F)
+            text(img, (x0 + d["LABEL_PAD"], y0 + (y1 - y0 - 24) // 2), label, F)
 
         if annotate:
             # Call-out boxes with the label in the live view, so nothing is
@@ -340,8 +340,8 @@ def main() -> int:
                 "强度行", x_right=live_x - 150, chip_y=336)
             box(d["TRACK_X0"], d["TRACK_Y0"], d["TRACK_X1"], d["TRACK_Y1"],
                 "轨道 10 段", x_right=live_x - 150, chip_y=358)
-            box(d["BTN_PREV_X0"], d["BTN_Y0"], d["BTN_CLOSE_X1"], d["BTN_Y1"],
-                "底部三键", x_right=live_x - 150, chip_y=412)
+            box(d["PREV_X0"], d["PREV_Y0"], d["CLOSE_X1"], d["NEXT_Y1"],
+                "翻页条 + 收起", x_right=live_x - 150, chip_y=412)
             live = RAIL_X0 if RAIL_X0 else 640 - RAIL_X1
             chip(live_x, 150, f"面板 {RAIL_X1 - RAIL_X0} px")
             chip(live_x, 172, f"取景区 {live} px")

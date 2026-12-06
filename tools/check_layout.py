@@ -78,9 +78,10 @@ def main() -> int:
             "STR_ROW_Y0", "STR_ROW_Y1", "MINUS_X0", "MINUS_X1",
             "STR_LBL_X", "STR_LBL_W", "PLUS_X0", "PLUS_X1",
             "TRACK_Y0", "TRACK_Y1", "TRACK_X0", "TRACK_X1", "TRACK_SEGS", "SEG_H",
-            "BTN_Y0", "BTN_Y1", "BTN_GAP", "BTN_W",
-            "BTN_PREV_X0", "BTN_PREV_X1", "BTN_NEXT_X0", "BTN_NEXT_X1",
-            "BTN_CLOSE_X0", "BTN_CLOSE_X1", "BTN_HIT_Y0", "BTN_HIT_Y1",
+            "PREV_Y0", "PREV_Y1", "PREV_X0", "PREV_X1",
+            "NEXT_Y0", "NEXT_Y1", "NEXT_X0", "NEXT_X1",
+            "CLOSE_X0", "CLOSE_X1", "CLOSE_Y0", "CLOSE_Y1",
+            "TRACK_HIT_Y0", "TRACK_HIT_Y1",
             "MINUS_HIT_X0", "MINUS_HIT_X1", "PLUS_HIT_X0", "PLUS_HIT_X1",
             "TOUCH_SLOP", "LOOK_ROWS", "LOOK_MAX", "TOUCH_MAX_Y"]
     missing = [n for n in need if n not in d]
@@ -114,8 +115,8 @@ def main() -> int:
         ("switch", d["SEG_Y0"], d["SEG_Y1"]),
         ("list", d["LIST_Y0"], list_end),
         ("strength", d["STR_ROW_Y0"], d["STR_ROW_Y1"]),
-        ("track", d["TRACK_Y0"], d["TRACK_Y1"]),
-        ("buttons", d["BTN_Y0"], d["BTN_Y1"]),
+        ("previous page", d["PREV_Y0"], d["PREV_Y1"]),
+        ("next page", d["NEXT_Y0"], d["NEXT_Y1"]),
     ]
     for i in range(len(bands) - 1):
         name_a, a0, a1 = bands[i]
@@ -163,8 +164,15 @@ def main() -> int:
         errors.append("the switch is too small for a finger")
 
     # the strength row
-    if d["MINUS_X1"] - d["MINUS_X0"] < 24 or d["PLUS_X1"] - d["PLUS_X0"] < 24:
-        errors.append("the minus/plus buttons are too small for a finger")
+    # 46 px is the width the user hit 15 times in a row in V3.2; in V3.4
+    # they were 28 px wide and the minus was never reached.
+    if d["MINUS_X1"] - d["MINUS_X0"] < 46 or d["PLUS_X1"] - d["PLUS_X0"] < 46:
+        errors.append(f"the minus/plus buttons are "
+                      f"{min(d['MINUS_X1'] - d['MINUS_X0'], d['PLUS_X1'] - d['PLUS_X0'])} "
+                      "px wide, the body needs 46")
+    if d["STR_ROW_Y1"] - d["STR_ROW_Y0"] < 40:
+        errors.append(f"the strength row is {d['STR_ROW_Y1'] - d['STR_ROW_Y0']} px "
+                      "tall, too thin for a finger")
     if d["MINUS_HIT_X1"] > d["STR_LBL_X"]:
         errors.append("the minus target reaches into the strength label")
     if d["STR_LBL_X"] + d["STR_LBL_W"] > d["PLUS_HIT_X0"]:
@@ -174,39 +182,55 @@ def main() -> int:
     if d["MINUS_HIT_X0"] < d["RAIL_X0"] or d["PLUS_HIT_X1"] > d["RAIL_X1"]:
         errors.append("a strength target leaves the panel")
 
-    # the track
-    if d["TRACK_X0"] != d["INNER_X0"] or d["TRACK_X1"] != d["INNER_X1"]:
-        errors.append("the track does not fill the padded area")
-    if d["TRACK_Y1"] > d["BTN_HIT_Y0"]:
-        errors.append("the track reaches into the buttons")
+    # the slider: the bar under the value, and the whole box is its target
+    if d["TRACK_X0"] != d["STR_LBL_X"] or d["TRACK_X1"] != d["STR_LBL_X"] + d["STR_LBL_W"]:
+        errors.append("the slider does not fill the strength label")
+    if d["TRACK_Y0"] < d["STR_ROW_Y0"] or d["TRACK_Y1"] > d["STR_ROW_Y1"]:
+        errors.append("the slider bar has to sit inside the strength row")
+    if d["TRACK_HIT_Y0"] != d["STR_ROW_Y0"] or d["TRACK_HIT_Y1"] != d["STR_ROW_Y1"]:
+        errors.append("the slider has to answer over the whole strength row, "
+                      "otherwise a press on the value falls into a dead strip")
     seg_w = (d["TRACK_X1"] - d["TRACK_X0"]) / d["TRACK_SEGS"]
-    if seg_w < SLOP_X + 2:
-        errors.append(f"a step of the track is {seg_w:.1f} px, narrower than the "
-                      "finger error")
+    if seg_w < 10:
+        errors.append(f"a step of the slider is {seg_w:.1f} px, the body needs 10")
 
-    # the buttons at the bottom
-    if d["BTN_PREV_X0"] != d["INNER_X0"] or d["BTN_CLOSE_X1"] != d["INNER_X1"]:
-        errors.append("the three buttons do not fill the padded area")
-    if d["BTN_W"] < 56:
-        errors.append(f"a button is {d['BTN_W']} px wide, too narrow for 收起")
-    if d["BTN_GAP"] < 6:
-        errors.append("the buttons need a visible gap between them")
-    if d["BTN_HIT_Y1"] < d["BTN_Y1"] or d["BTN_HIT_Y1"] > FRAME_H:
-        errors.append("the button target has to cover the buttons")
-    if d["BTN_HIT_Y0"] < d["TRACK_Y1"]:
-        errors.append("the button target reaches into the track")
-    if d["BTN_HIT_Y0"] > d["BTN_Y0"] - SLOP_Y_BOTTOM:
-        errors.append(f"the button target reaches only {d['BTN_Y0'] - d['BTN_HIT_Y0']} px "
-                      f"above the buttons, the finger loses {SLOP_Y_BOTTOM} px")
-    if d["BTN_Y1"] - d["BTN_Y0"] < 40:
-        errors.append("the buttons are too small for a finger")
-    if FRAME_H - d["BTN_Y1"] < 30:
-        errors.append(f"the buttons are only {FRAME_H - d['BTN_Y1']} px above the "
+    # The pager at the bottom: two bars, one above the other, and the close
+    # button in the column on the right.
+    if d["PREV_X0"] != d["INNER_X0"] or d["CLOSE_X1"] != d["INNER_X1"]:
+        errors.append("the pager does not fill the padded area")
+    if d["PREV_X1"] - d["PREV_X0"] < 120:
+        errors.append(f"the previous-page bar is {d['PREV_X1'] - d['PREV_X0']} px "
+                      "wide, too narrow for an aim 30 px to the right of the text")
+    if d["NEXT_X1"] - d["NEXT_X0"] < 120:
+        errors.append(f"the next-page bar is {d['NEXT_X1'] - d['NEXT_X0']} px wide, "
+                      "too narrow for an aim 30 px to the right of the text")
+    if d["CLOSE_X1"] - d["CLOSE_X0"] < 50:
+        errors.append(f"the close button is {d['CLOSE_X1'] - d['CLOSE_X0']} px wide, "
+                      "too narrow for 收起")
+    if d["CLOSE_X0"] - d["PREV_X1"] < 4:
+        errors.append("the pager needs a visible gap before the close button")
+    if d["CLOSE_X0"] - d["NEXT_X1"] < 4:
+        errors.append("the pager needs a visible gap before the close button")
+    # The finger loses up to 26 px towards the bottom of the screen. A band
+    # that tall swallows the error inside itself; a shorter one lets the
+    # error reach into the band above and page the wrong way.
+    if d["PREV_Y1"] - d["PREV_Y0"] < SLOP_Y_BOTTOM:
+        errors.append(f"the previous-page band is {d['PREV_Y1'] - d['PREV_Y0']} px "
+                      f"tall, the finger loses {SLOP_Y_BOTTOM} px there")
+    if d["NEXT_Y1"] - d["NEXT_Y0"] < SLOP_Y_BOTTOM:
+        errors.append(f"the next-page band is {d['NEXT_Y1'] - d['NEXT_Y0']} px tall, "
+                      f"the finger loses {SLOP_Y_BOTTOM} px there")
+    if d["PREV_Y1"] > d["NEXT_Y0"]:
+        errors.append("the two page bands overlap: a press could page the wrong way")
+    if d["CLOSE_Y0"] != d["PREV_Y0"] or d["CLOSE_Y1"] != d["NEXT_Y1"]:
+        errors.append("the close button has to span both pager rows")
+    if FRAME_H - d["NEXT_Y1"] < 30:
+        errors.append(f"the pager is only {FRAME_H - d['NEXT_Y1']} px above the "
                       "bottom of the screen, where the finger is least reliable")
     # the bottom strip of this screen does not report touches at all
-    if d["BTN_Y1"] > d["TOUCH_MAX_Y"]:
-        errors.append(f"the buttons reach y {d['BTN_Y1']}, but the body stops "
-                      f"reporting touches at y {d['TOUCH_MAX_Y']}: they would be "
+    if d["NEXT_Y1"] > d["TOUCH_MAX_Y"]:
+        errors.append(f"the pager reaches y {d['NEXT_Y1']}, but the body stops "
+                      f"reporting touches at y {d['TOUCH_MAX_Y']}: it would be "
                       "unreachable")
     for name, y0, y1 in bands:
         if y1 > d["TOUCH_MAX_Y"]:
@@ -231,11 +255,14 @@ def main() -> int:
     print(f"  rows        {d['LOOK_ROWS']} visible, {d['ROW_H']} px tall, "
           f"step {d['ROW_STEP']} px, list {d['LIST_Y0']}..{list_end}")
     print(f"  strength    row {d['STR_ROW_Y0']}..{d['STR_ROW_Y1']}, "
-          f"track {d['TRACK_X0']}..{d['TRACK_X1']} ({d['TRACK_SEGS']} steps of "
+          f"minus {d['MINUS_X0']}..{d['MINUS_X1']}, "
+          f"slider {d['TRACK_X0']}..{d['TRACK_X1']} ({d['TRACK_SEGS']} steps of "
           f"{seg_w:.1f} px)")
-    print(f"  buttons     {d['BTN_Y0']}..{d['BTN_Y1']}, "
-          f"target {d['BTN_HIT_Y0']}..{d['BTN_HIT_Y1']} "
-          f"({d['BTN_Y0'] - d['BTN_HIT_Y0']} px above the buttons)")
+    print(f"  pager       上页 {d['PREV_Y0']}..{d['PREV_Y1']} "
+          f"(x {d['PREV_X0']}..{d['PREV_X1']}), "
+          f"下页 {d['NEXT_Y0']}..{d['NEXT_Y1']} "
+          f"(x {d['NEXT_X0']}..{d['NEXT_X1']}), "
+          f"收起 x {d['CLOSE_X0']}..{d['CLOSE_X1']}")
     pages = (d["LOOK_MAX"] + d["LOOK_ROWS"] - 1) // d["LOOK_ROWS"]
     print(f"  max looks   {d['LOOK_MAX']} ({pages} pages)")
     return 0

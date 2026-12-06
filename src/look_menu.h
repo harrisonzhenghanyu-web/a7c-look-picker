@@ -1,32 +1,56 @@
+/* a7c-look-v3.so - on-camera LOOK picker for ILCE-7C FW 2.00.
+ *
+ * V3 overlay: a translucent rail on the left 35% of the frame, the live view
+ * keeps the right 65% untouched. One switch turns the look off, every look
+ * carries its own strength.
+ *
+ * The look list is not compiled into this module any more: the catalogue is
+ * loaded on the camera by zvc_v3_loader from an external package, which also
+ * writes a manifest this module reads at attach time.
+ *
+ * Loaded by the RAM loader into im.elf, attaches on the native UI thread.
+ */
 #ifndef A7C_LOOK_MENU_H
 #define A7C_LOOK_MENU_H
 
-/* V3.3 picker: state machine + panel geometry.
+/* V3.5 picker: state machine + panel geometry.
  *
  * Pure logic, no camera symbols: the same file compiles on the host so the
  * interaction rules can be exercised without a camera.
  *
- * V3.3 follows the camera's own 滤镜效果 page (创意滤镜 / 微调 / 导入):
+ * V3.5 changes the bottom of the panel and nothing else.
  *
- *   - the panel sits on the right, the way the camera's own menu does, so
- *     the live view keeps the left 64% of the frame and nothing floats on
- *     top of it any more;
- *   - the title row carries the position ("18/18"), the way the native
- *     menu does;
- *   - the row under the title is a two-way switch (LOOK 开 / LOOK 关),
- *     the way the native menu puts its tabs there;
- *   - the list is numbered, 44 px apart - the step the native menu uses
- *     and the step the finger can actually hit (see below);
- *   - the strength rides a full width track under its own label row, so
- *     one step is 21 px instead of 11;
- *   - three buttons at the bottom close the panel.
+ * The body told us why the two controls the user could not reach - the
+ * previous-page button and the strength minus - were the two controls that
+ * sat at the far left of the panel, at x 4..69 and x 4..32:
  *
- * Every control is drawn inside a box with a 1 px edge, the way the
- * upstream look picker frames its buttons: a frame shows where a control
- * ends, so the finger does not land next to it by accident.
+ *   - the finger lands 10 to 30 px to the right of the spot it was aimed
+ *     at (measured on 41 presses of a real session: the contact for the
+ *     same button scattered over 40 px), so a control that starts at the
+ *     edge of the screen is the hardest one to hit;
+ *   - the user aims at the *text* of a button, and the text of a button
+ *     that is 4 px from the edge of the screen is 30 px from the middle
+ *     of the panel, where the finger lands 30 px further right - on the
+ *     button next to it. That is exactly what the log shows: six presses
+ *     meant for the previous page all landed on the next page.
+ *
+ * So V3.5 puts the two page buttons back into the shape the user knew
+ * from V3.2 - wide bars, one above the other, both spanning the panel -
+ * and gives the strength row three big targets instead of two small ones
+ * and a thin slider:
+ *
+ *   - the previous-page bar spans the whole panel, so no aim can miss it;
+ *   - the next-page bar sits under it, the row decides which one is meant;
+ *   - the close button keeps its place at the bottom right, where the
+ *     user already hits it every time;
+ *   - the strength row is 42 px tall: the minus and the plus are 46 px
+ *     wide (the size that worked in V3.2, where the user hit the minus
+ *     15 times in a row), and the slider in between answers over the whole
+ *     box, so a press on the value sets the strength instead of falling
+ *     into a dead strip.
  *
  * Every coordinate is derived from RAIL_X0 / RAIL_X1, so putting the panel
- * back on the left is three constants.
+ * back on the right is three constants.
  */
 
 #define LOOK_MAX      18
@@ -52,8 +76,8 @@
 #define RAIL_PAD 4
 #define INNER_X0 (RAIL_X0 + RAIL_PAD)
 #define INNER_X1 (RAIL_X1 - 12)
-/* the 1 px seam between the panel and the live view: it always sits on
- * the edge of the panel that faces the live view */
+/* the 1 px seam between the panel and the live view: it always sits on the
+ * edge of the panel that faces the live view */
 #define EDGE_X   (RAIL_X1 - 1)
 
 /* The edge of every box, in px. */
@@ -62,8 +86,8 @@
 /* title row: the name on the left, the position on the right */
 #define TITLE_Y0   4
 #define TITLE_Y1   32
-#define TITLE_W    116
-#define COUNTER_W  62
+#define TITLE_W    104
+#define COUNTER_W  56
 /* the counter sits after the title, not at the far edge: every label on
  * this body is left aligned, so the position of a label is given by the
  * box it is drawn in */
@@ -101,44 +125,59 @@
 #define ROW_TEXT_X (ROW_X0 + 20)
 #define ROW_TEXT_W (ROW_X1 - ROW_TEXT_X - 4)
 
-/* Strength: "-" / "强度 N%" / "+" on one row, the track right under it.
- * The track is the full width of the panel, so one step is 21 px - the
- * finger lands up to 15 px off and used to be one and a half steps off. */
-#define STR_ROW_Y0 330
-#define STR_ROW_Y1 354
+/* Strength: one row of 42 px - "-" / the value on a slider / "+".
+ *
+ * The minus and the plus are 46 px wide: that is the width the user hit
+ * 15 times in a row in V3.2, where the bar floated over the live view.
+ * In V3.4 they were 28 px wide and the user never reached the minus.
+ *
+ * The slider answers over the whole box, the value included: a press on
+ * the value sets the strength from the x it landed on. A press that falls
+ * into the space between the two buttons would be a press that does
+ * nothing at all, and that is what the user complained about. */
+#define STR_ROW_Y0 332
+#define STR_ROW_Y1 374
 #define MINUS_X0 (INNER_X0)
-#define MINUS_X1 (INNER_X0 + 28)
-#define STR_LBL_X (MINUS_X1 + 20)
-#define STR_LBL_W 120
-#define PLUS_X0  (INNER_X1 - 28)
+#define MINUS_X1 (INNER_X0 + 46)
+#define STR_LBL_X (MINUS_X1 + 8)
+#define STR_LBL_W 104
+#define PLUS_X0  (INNER_X1 - 46)
 #define PLUS_X1  (INNER_X1)
-#define TRACK_Y0 356
-#define TRACK_Y1 370
-#define TRACK_X0 (INNER_X0)
-#define TRACK_X1 (INNER_X1)
+
+/* the slider bar under the value: ten little cells, so the steps of the
+ * finger are visible */
+#define TRACK_X0 (STR_LBL_X)
+#define TRACK_X1 (STR_LBL_X + STR_LBL_W)
+#define TRACK_Y0 362
+#define TRACK_Y1 372
 #define TRACK_SEGS 10
 #define SEG_H     10
+/* the slider answers over the whole box, not only over the bar */
+#define TRACK_HIT_Y0 (STR_ROW_Y0)
+#define TRACK_HIT_Y1 (STR_ROW_Y1)
 
-/* The three buttons at the bottom: 上页 / 下页 / 收起.
+/* The pager at the bottom: 上页 / 下页 / 收起.
  *
- * At the bottom edge of the screen the finger reports the contact up to
- * 26 px above the spot it was aimed at, so the touch target of this row
- * reaches that far up. The buttons therefore do not sit at the bottom
- * edge: they are 40 px above it, and the target reaches up to the track
- * above them - one pixel more would steal the track. */
-#define BTN_Y0     396
-#define BTN_Y1     440
-#define BTN_GAP    8
-#define BTN_W      ((INNER_X1 - INNER_X0 - 2 * BTN_GAP) / 3)
-#define BTN_PREV_X0 (INNER_X0)
-#define BTN_PREV_X1 (INNER_X0 + BTN_W)
-#define BTN_NEXT_X0 (BTN_PREV_X1 + BTN_GAP)
-#define BTN_NEXT_X1 (BTN_NEXT_X0 + BTN_W)
-#define BTN_CLOSE_X0 (BTN_NEXT_X1 + BTN_GAP)
-#define BTN_CLOSE_X1 (INNER_X1)
-#define BTN_HIT_Y0 370
-#define BTN_HIT_Y1 444
-#define BTN_TEXT_W 60
+ * The two page buttons are bars, one above the other, and both span the
+ * panel. Side by side they were 65 px wide, and the finger that misses
+ * one of them lands on the other - that is what the log of the last
+ * session shows. Stacked, the aim does not have to be right in x: the
+ * row alone decides which one is meant.
+ *
+ * The close button keeps the bottom right corner, the place where the
+ * user already hits it. */
+#define PREV_Y0 376
+#define PREV_Y1 402
+#define PREV_X0 (INNER_X0)
+#define PREV_X1 (INNER_X1 - 60)
+#define NEXT_Y0 404
+#define NEXT_Y1 430
+#define NEXT_X0 (INNER_X0)
+#define NEXT_X1 (INNER_X1 - 60)
+#define CLOSE_X0 (INNER_X1 - 56)
+#define CLOSE_X1 (INNER_X1)
+#define CLOSE_Y0 (PREV_Y0)
+#define CLOSE_Y1 (NEXT_Y1)
 
 /* The lowest y the body ever reports a touch at.
  *
@@ -161,9 +200,10 @@
  * control was never reached. */
 #define TOUCH_SLOP 16
 
+/* The minus and the plus take the space between them and the slider. */
 #define MINUS_HIT_X0 (INNER_X0)
-#define MINUS_HIT_X1 (MINUS_X1 + TOUCH_SLOP)
-#define PLUS_HIT_X0  (PLUS_X0 - TOUCH_SLOP)
+#define MINUS_HIT_X1 (STR_LBL_X)
+#define PLUS_HIT_X0  (STR_LBL_X + STR_LBL_W)
 #define PLUS_HIT_X1  (INNER_X1)
 
 enum look_zone {

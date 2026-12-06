@@ -102,6 +102,10 @@ static int apply_look(int slot, int strength10) {
 #define STRENGTH_PATH "/setting/zvc/look-strength.txt"
 #define TRACE_PATH    "/setting/zvc/v3/touch.log"
 
+/* The log keeps every touch of a boot, not only the first 240: a test
+ * run has to survive a few hundred presses before the panel is closed. */
+#define TRACE_MAX_LINES 4000
+
 #define O_RDONLY 0
 #define O_WRONLY_CREAT_TRUNC 0x241   /* O_WRONLY | O_CREAT | O_TRUNC */
 
@@ -511,8 +515,8 @@ static void draw(void) {
              strength * 10);
     place(ui.str_box, 0, STR_LBL_X, STR_ROW_Y0, STR_LBL_W, STR_ROW_Y1 - STR_ROW_Y0);
     style(ui.str_box, C_STR, C_STR_EDGE);
-    place(ui.labels[LBL_STR], 1, STR_LBL_X + LABEL_PAD, STR_ROW_Y0,
-          STR_LBL_W - LABEL_PAD, STR_ROW_Y1 - STR_ROW_Y0);
+    place(ui.labels[LBL_STR], 1, STR_LBL_X + LABEL_PAD, STR_ROW_Y0 + 2,
+          STR_LBL_W - LABEL_PAD, 24);
     ui.set_text(ui.labels[LBL_STR], ui.texts[LBL_STR]);
 
     place(ui.plus_btn, 0, PLUS_X0, STR_ROW_Y0, PLUS_X1 - PLUS_X0,
@@ -529,38 +533,41 @@ static void draw(void) {
         int x0 = TRACK_X0 + (i * span) / TRACK_SEGS;
         int x1 = TRACK_X0 + ((i + 1) * span) / TRACK_SEGS;
         int lit = (i + 1) <= strength;
-        place(ui.segs[i], 0, x0 + 1, TRACK_Y0 + 2, x1 - x0 - 2, SEG_H);
+        place(ui.segs[i], 0, x0 + 1, TRACK_Y0, x1 - x0 - 2, TRACK_Y1 - TRACK_Y0);
         style(ui.segs[i], lit ? C_TRACK_ON : C_TRACK_OFF,
               lit ? C_TRACK_ON_EDGE : C_TRACK_OFF_EDGE);
     }
 
-    /* the three buttons at the bottom */
-    place(ui.prev_btn, 0, BTN_PREV_X0, BTN_Y0, BTN_PREV_X1 - BTN_PREV_X0,
-          BTN_Y1 - BTN_Y0);
+    /* The pager at the bottom: the page buttons are two bars, one
+     * above the other, and the close button the column on the right. An
+     * aim that is 30 px to the right of the text of the upper button
+     * still reaches the upper button: the row decides, not the column. */
+    place(ui.prev_btn, 0, PREV_X0, PREV_Y0, PREV_X1 - PREV_X0,
+          PREV_Y1 - PREV_Y0);
     style(ui.prev_btn,
           !multi ? C_BOX_DIM : (m->zone == LZ_PREV ? C_BTN_DOWN : C_BOX),
           !multi ? C_BOX_DIM_EDGE :
                   (m->zone == LZ_PREV ? C_BTN_DOWN_EDGE : C_BOX_EDGE));
-    place(ui.labels[LBL_PREV], 1, BTN_PREV_X0 + LABEL_PAD, BTN_Y0,
-          BTN_W - LABEL_PAD, BTN_Y1 - BTN_Y0);
+    place(ui.labels[LBL_PREV], 1, PREV_X0 + LABEL_PAD, PREV_Y0,
+          PREV_X1 - PREV_X0 - LABEL_PAD, PREV_Y1 - PREV_Y0);
     ui.set_text(ui.labels[LBL_PREV], "上页");
 
-    place(ui.next_btn, 0, BTN_NEXT_X0, BTN_Y0, BTN_NEXT_X1 - BTN_NEXT_X0,
-          BTN_Y1 - BTN_Y0);
+    place(ui.next_btn, 0, NEXT_X0, NEXT_Y0, NEXT_X1 - NEXT_X0,
+          NEXT_Y1 - NEXT_Y0);
     style(ui.next_btn,
           !multi ? C_BOX_DIM : (m->zone == LZ_NEXT ? C_BTN_DOWN : C_BOX),
           !multi ? C_BOX_DIM_EDGE :
                   (m->zone == LZ_NEXT ? C_BTN_DOWN_EDGE : C_BOX_EDGE));
-    place(ui.labels[LBL_NEXT], 1, BTN_NEXT_X0 + LABEL_PAD, BTN_Y0,
-          BTN_W - LABEL_PAD, BTN_Y1 - BTN_Y0);
+    place(ui.labels[LBL_NEXT], 1, NEXT_X0 + LABEL_PAD, NEXT_Y0,
+          NEXT_X1 - NEXT_X0 - LABEL_PAD, NEXT_Y1 - NEXT_Y0);
     ui.set_text(ui.labels[LBL_NEXT], "下页");
 
-    place(ui.close_btn, 0, BTN_CLOSE_X0, BTN_Y0, BTN_CLOSE_X1 - BTN_CLOSE_X0,
-          BTN_Y1 - BTN_Y0);
+    place(ui.close_btn, 0, CLOSE_X0, CLOSE_Y0, CLOSE_X1 - CLOSE_X0,
+          CLOSE_Y1 - CLOSE_Y0);
     style(ui.close_btn, m->zone == LZ_CLOSE ? C_BTN_DOWN : C_BOX,
           m->zone == LZ_CLOSE ? C_BTN_DOWN_EDGE : C_BOX_EDGE);
-    place(ui.labels[LBL_CLOSE], 1, BTN_CLOSE_X0 + LABEL_PAD, BTN_Y0,
-          BTN_W - LABEL_PAD, BTN_Y1 - BTN_Y0);
+    place(ui.labels[LBL_CLOSE], 1, CLOSE_X0 + LABEL_PAD, CLOSE_Y0,
+          CLOSE_X1 - CLOSE_X0 - LABEL_PAD, CLOSE_Y1 - CLOSE_Y0);
     ui.set_text(ui.labels[LBL_CLOSE], "收起");
 }
 
@@ -584,13 +591,14 @@ static int trace_open(void) {
  * of looks the manifest gave us, so the host can see that the catalogue
  * was read and not only drawn. */
 static void trace_event(int state, int x, int y, int zone) {
-    if (trace_lines >= 240) return;
+    if (trace_lines >= TRACE_MAX_LINES) return;
     if (trace_open() < 0) return;
-    char buf[96];
+    char buf[112];
     int n = snprintf(buf, sizeof buf,
-                     "s=%d x=%d y=%d z0=%d z=%d sel=%d str=%d n=%d\n",
+                     "s=%d x=%d y=%d z0=%d z=%d sel=%d str=%d n=%d vis=%d\n",
                      state, (int)x, (int)y, zone, ui.menu.zone, ui.menu.sel,
-                     look_v3_strength(&ui.menu), manifest_count);
+                     look_v3_strength(&ui.menu), manifest_count,
+                     ui.menu.visible);
     if (n > 0) syscall(SYS_write, trace_fd, buf, (unsigned long)n);
     trace_lines++;
 }
@@ -728,10 +736,17 @@ static void tick(void *self) {
         look_v3_arm(&ui.menu);
     if ((uint32_t)state != ui.last_touch) {
         ui.last_touch = (uint32_t)state;
-        if (ui.menu.visible && (state == TOUCH_DOWN || state == TOUCH_UP)) {
+        /* Every touch is traced, also the ones that arrive while the
+         * panel is closed: a press that never reaches a control is
+         * exactly what the log has to show, and a press that is only
+         * traced while the panel is open cannot be told apart from a
+         * press that never happened. */
+        if (state == TOUCH_DOWN || state == TOUCH_UP) {
             int zone = ui.menu.zone;
-            unsigned change = look_v3_touch(&ui.menu,
-                                         state == TOUCH_DOWN ? 1 : 0, x, y);
+            unsigned change = 0;
+            if (ui.menu.visible)
+                change = look_v3_touch(&ui.menu,
+                                       state == TOUCH_DOWN ? 1 : 0, x, y);
             trace_event(state, x, y, zone);
             a7c_look_dbg_v1[1]++;
             a7c_look_dbg_v1[2] = (uint32_t)(ui.menu.sel);

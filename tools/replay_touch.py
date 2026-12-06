@@ -107,21 +107,23 @@ def hit(g: dict, x: int, y: int) -> str:
     """The press half of look_v3_touch (src/look_menu.c)."""
     if not (g["RAIL_X0"] <= x < g["RAIL_X1"]):
         return "NONE"
-    if g["BTN_HIT_Y0"] <= y < g["BTN_HIT_Y1"]:
-        if g["BTN_PREV_X0"] <= x < g["BTN_PREV_X1"]:
-            return "PREV"
-        if g["BTN_NEXT_X0"] <= x < g["BTN_NEXT_X1"]:
-            return "NEXT"
-        if g["BTN_CLOSE_X0"] <= x < g["BTN_CLOSE_X1"]:
+    if g["PREV_Y0"] <= y < g["NEXT_Y1"]:
+        if g["CLOSE_X0"] <= x < g["CLOSE_X1"]:
             return "CLOSE"
+        if y >= g["NEXT_Y0"]:
+            if g["NEXT_X0"] <= x < g["NEXT_X1"]:
+                return "NEXT"
+            return "NONE"
+        if g["PREV_X0"] <= x < g["PREV_X1"]:
+            return "PREV"
         return "NONE"
-    if g["TRACK_Y0"] <= y < g["TRACK_Y1"]:
-        return "TRACK"
     if g["STR_ROW_Y0"] <= y < g["STR_ROW_Y1"]:
         if g["MINUS_HIT_X0"] <= x < g["MINUS_HIT_X1"]:
             return "MINUS"
         if g["PLUS_HIT_X0"] <= x < g["PLUS_HIT_X1"]:
             return "PLUS"
+        if g["TRACK_X0"] <= x < g["TRACK_X1"]:
+            return "TRACK"
         return "NONE"
     if g["SEG_Y0"] <= y < g["SEG_Y1"]:
         return "TOGGLE"
@@ -146,28 +148,43 @@ def envelope_checks(g: dict) -> list:
     for dx in (-SLOP_X, 0, SLOP_X):
         out.append(("LOOK 开", g["SEG_ON_X0"] + 20 + dx, g["SEG_Y0"] + 8, "TOGGLE"))
         out.append(("LOOK 关", g["SEG_OFF_X0"] + 20 + dx, g["SEG_Y0"] + 8, "TOGGLE"))
-    # the strength buttons: the slack is on the side that faces the panel
+    # the strength buttons: they are 46 px wide, the size that worked
+    # in V3.2, and the slider in between takes the rest of the row
     out.append(("minus", g["MINUS_X0"] + 8, g["STR_ROW_Y0"] + 6, "MINUS"))
-    out.append(("minus", g["MINUS_X1"] + SLOP_X - 1, g["STR_ROW_Y0"] + 6, "MINUS"))
-    out.append(("plus", g["PLUS_X0"] - SLOP_X + 1, g["STR_ROW_Y0"] + 6, "PLUS"))
+    out.append(("minus", g["MINUS_HIT_X1"] - 1, g["STR_ROW_Y0"] + 6, "MINUS"))
+    out.append(("plus", g["PLUS_HIT_X0"], g["STR_ROW_Y0"] + 6, "PLUS"))
     out.append(("plus", g["PLUS_X1"] - 8, g["STR_ROW_Y0"] + 6, "PLUS"))
-    # the track: the aim can be anywhere on it
+    # the slider: the aim can be anywhere on it, and also on the value
+    # above it - a press there sets the strength instead of falling into a
+    # dead strip
     for frac in (0.02, 0.5, 0.98):
         x = g["TRACK_X0"] + int((g["TRACK_X1"] - g["TRACK_X0"]) * frac)
         out.append(("track", x, g["TRACK_Y0"] + 4, "TRACK"))
-    # the three buttons at the bottom: at the bottom edge of the screen the
-    # contact lands up to 26 px above the aim
-    for x0, x1, what in ((g["BTN_PREV_X0"], g["BTN_PREV_X1"], "上页"),
-                         (g["BTN_NEXT_X0"], g["BTN_NEXT_X1"], "下页"),
-                         (g["BTN_CLOSE_X0"], g["BTN_CLOSE_X1"], "收起")):
+        out.append(("track value", x, g["STR_ROW_Y0"] + 4, "TRACK"))
+    # the pager: two bars, one above the other, and the close button in
+    # the column on the right
+    for x0, x1, y0, y1, what in (
+            (g["PREV_X0"], g["PREV_X1"], g["PREV_Y0"], g["PREV_Y1"], "上页"),
+            (g["NEXT_X0"], g["NEXT_X1"], g["NEXT_Y0"], g["NEXT_Y1"], "下页")):
+        zone = {"上页": "PREV", "下页": "NEXT"}[what]
         mid = (x0 + x1) // 2
-        out.append((what, mid, g["BTN_Y0"] + 8, {"上页": "PREV", "下页": "NEXT",
-                                                 "收起": "CLOSE"}[what]))
-        out.append((what, mid, g["BTN_Y0"] - SLOP_Y_BOTTOM,
-                    {"上页": "PREV", "下页": "NEXT", "收起": "CLOSE"}[what]))
+        out.append((what, mid, y0 + 4, zone))
+        out.append((what, mid, y1 - 1, zone))
         for dx in (-SLOP_X, SLOP_X):
-            out.append((what, mid + dx, g["BTN_Y0"] + 8,
-                        {"上页": "PREV", "下页": "NEXT", "收起": "CLOSE"}[what]))
+            out.append((what, mid + dx, y0 + 4, zone))
+    # The close button spans both pager rows.
+    mid = (g["CLOSE_X0"] + g["CLOSE_X1"]) // 2
+    out.append(("收起", mid, g["CLOSE_Y0"] + 4, "CLOSE"))
+    out.append(("收起", mid, g["CLOSE_Y1"] - 1, "CLOSE"))
+    for dx in (-SLOP_X, SLOP_X):
+        out.append(("收起", mid + dx, g["CLOSE_Y0"] + 4, "CLOSE"))
+    # The aim the user really has: the contact for the page buttons landed
+    # between x 80 and x 117. Both bars have to take that aim - side by
+    # side, a contact 30 px to the right of the text of the upper button
+    # landed on the lower one, which is what the last session recorded.
+    for x in range(80, 121, 4):
+        out.append(("上页 habitual aim", x, g["PREV_Y0"] + 13, "PREV"))
+        out.append(("下页 habitual aim", x, g["NEXT_Y0"] + 13, "NEXT"))
     return out
 
 

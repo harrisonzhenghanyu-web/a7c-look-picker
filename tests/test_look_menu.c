@@ -58,10 +58,10 @@ static int row_y(int row) {
 #define SEG_ON_TAP  (SEG_ON_X0 + 10)
 #define SEG_OFF_TAP (SEG_OFF_X0 + 10)
 
-/* The three buttons at the bottom. */
-#define PREV_TAP (BTN_PREV_X0 + 20)
-#define NEXT_TAP (BTN_NEXT_X0 + 20)
-#define CLOSE_TAP (BTN_CLOSE_X0 + 20)
+/* The pager at the bottom: two bars and the close button. */
+#define PREV_TAP (PREV_X0 + 20)
+#define NEXT_TAP (NEXT_X0 + 20)
+#define CLOSE_TAP (CLOSE_X0 + 20)
 
 int main(void) {
     struct look_v3 m;
@@ -73,21 +73,28 @@ int main(void) {
     CHECK(ROW_STEP == 44, "the row step is the 44 px the finger can hit");
     CHECK(LIST_Y0 + LOOK_ROWS * ROW_STEP <= STR_ROW_Y0,
           "the list must not run into the strength row");
-    CHECK(TRACK_Y1 <= BTN_HIT_Y0, "the track must not reach into the buttons");
-    CHECK(BTN_Y1 <= 480, "the buttons must stay inside the frame");
-    CHECK(BTN_Y1 <= TOUCH_MAX_Y,
-          "the buttons must stay above the line where the body stops "
+    CHECK(TRACK_Y1 <= PREV_Y0, "the track must not reach into the pager");
+    CHECK(NEXT_Y1 <= 480, "the pager must stay inside the frame");
+    CHECK(NEXT_Y1 <= TOUCH_MAX_Y,
+          "the pager must stay above the line where the body stops "
           "reporting touches");
     CHECK(ROW_TEXT_X + ROW_TEXT_W <= ROW_X1,
           "the name of a look has to fit into its row");
     CHECK(STR_LBL_X >= MINUS_HIT_X1, "the minus target must not reach the label");
     CHECK(STR_LBL_X + STR_LBL_W <= PLUS_HIT_X0,
           "the plus target must not reach the label");
-    /* the finger lands up to 26 px above the spot it was aimed at when it
-     * aims at the bottom of the screen, so the buttons have to reach that
-     * far up */
-    CHECK(BTN_HIT_Y0 <= BTN_Y0 - 26,
-          "the button target has to reach 26 px above the buttons");
+    /* The finger lands up to 12 px above the spot it was aimed at in the
+     * bottom row of the panel (measured on 41 presses of a real session).
+     * A pager band therefore has to be that tall: the error is absorbed
+     * inside the band instead of reaching into the band above it, where
+     * it would page the wrong way. */
+    CHECK(PREV_Y1 - PREV_Y0 >= 24, "the previous-page band is too thin");
+    CHECK(NEXT_Y1 - NEXT_Y0 >= 24, "the next-page band is too thin");
+    CHECK(PREV_Y1 <= NEXT_Y0, "the two page bands must not overlap");
+    /* The page buttons are wide enough to take the aim even when the
+     * finger lands 30 px to the right of the text. */
+    CHECK(PREV_X1 - PREV_X0 >= 120, "the previous-page bar is too narrow");
+    CHECK(NEXT_X1 - NEXT_X0 >= 120, "the next-page bar is too narrow");
 
     /* --- init --------------------------------------------------------- */
     look_v3_init(&m, 18);
@@ -145,18 +152,39 @@ int main(void) {
     CHECK(m.page == 0, "the page follows the selection");
 
     /* --- paging -------------------------------------------------------- */
-    change = tap(&m, NEXT_TAP, BTN_Y0 + 4);
+    change = tap(&m, NEXT_TAP, NEXT_Y0 + 4);
     CHECK(m.page == 1, "next page, got %d", m.page);
-    /* the strip between the two buttons is dead space */
-    change = tap(&m, BTN_PREV_X1 + 2, BTN_Y0 + 4);
-    CHECK(m.page == 1, "the gap between the buttons must not page");
-    change = tap(&m, BTN_NEXT_X1 + 2, BTN_Y0 + 4);
-    CHECK(m.page == 1, "the other end of the gap must not page either");
+    /* the strip between the page bars and the close button is dead space */
+    change = tap(&m, PREV_X1 + 2, NEXT_Y0 + 4);
+    CHECK(m.page == 1, "the gap before the close button must not page");
+    change = tap(&m, PREV_X1 + 2, PREV_Y0 + 4);
+    CHECK(m.page == 1, "the gap before the close button must not page either");
     CHECK((change & LOOK_APPLIED) == 0, "paging must not change the look");
-    change = tap(&m, PREV_TAP, BTN_Y0 + 4);
+    change = tap(&m, PREV_TAP, PREV_Y0 + 4);
     CHECK(m.page == 0, "previous page, got %d", m.page);
-    tap(&m, PREV_TAP, BTN_Y0 + 4);
+    tap(&m, PREV_TAP, PREV_Y0 + 4);
     CHECK(m.page == 0, "the first page is the floor");
+
+    /* The presses the user really made. The contact for the next-page
+     * button landed between x 80 and x 117 - 30 px to the right of the
+     * text it was aimed at. Side by side, that contact landed on the
+     * button next to it: the log of the last session shows six presses
+     * meant for the previous page, every single one of them on the next
+     * page. Stacked, both bars take that aim, and the row decides. */
+    for (int x = 80; x <= 120; x += 4) {
+        look_v3_init(&m, 18);
+        m.visible = 1;
+        look_v3_arm(&m);
+        look_v3_touch(&m, 1, x, NEXT_Y0 + 13);
+        CHECK(m.zone == LZ_NEXT,
+              "the next-page bar takes the aim at x=%d, zone %d", x, m.zone);
+        look_v3_init(&m, 18);
+        m.visible = 1;
+        look_v3_arm(&m);
+        look_v3_touch(&m, 1, x, PREV_Y0 + 13);
+        CHECK(m.zone == LZ_PREV,
+              "the previous-page bar takes the aim at x=%d, zone %d", x, m.zone);
+    }
 
     /* --- there are two ways to switch the look off --------------------- */
     look_v3_init(&m, 18);
@@ -218,7 +246,7 @@ int main(void) {
     CHECK((change & LOOK_APPLIED) == 0,
           "a tap on the live view must not switch the look off");
     CHECK(m.sel == 1, "the look is still on");
-    change = tap(&m, VIEW_X, BTN_Y0 + 4);
+    change = tap(&m, VIEW_X, NEXT_Y0 + 4);
     CHECK(m.page == 0, "a tap on the live view must not page the list");
     change = tap(&m, VIEW_X, TRACK_Y0 + 4);
     CHECK((change & LOOK_STRENGTH) == 0,
@@ -288,19 +316,19 @@ int main(void) {
     look_v3_init(&m, 18);
     m.visible = 1;
     look_v3_arm(&m);
-    change = tap(&m, CLOSE_TAP, BTN_Y0 + 4);
+    change = tap(&m, CLOSE_TAP, CLOSE_Y0 + 4);
     CHECK((change & LOOK_CLOSED) != 0, "a tap on the close button must close it");
     CHECK(m.visible == 0, "the picker is hidden");
     /* both halves of the button have to work */
     look_v3_init(&m, 18);
     m.visible = 1;
     look_v3_arm(&m);
-    change = tap(&m, BTN_CLOSE_X0 + 2, BTN_Y0 + 4);
+    change = tap(&m, CLOSE_X0 + 2, CLOSE_Y0 + 4);
     CHECK((change & LOOK_CLOSED) != 0, "the left half of the close button must work");
     look_v3_init(&m, 18);
     m.visible = 1;
     look_v3_arm(&m);
-    change = tap(&m, BTN_CLOSE_X1 - 2, BTN_Y0 + 4);
+    change = tap(&m, CLOSE_X1 - 2, CLOSE_Y0 + 4);
     CHECK((change & LOOK_CLOSED) != 0, "the right half of the close button must work");
 
     /* --- the presses the finger really made on the body ---------------- */
@@ -311,37 +339,50 @@ int main(void) {
      * above the aim. Every control therefore has to swallow that
      * error. */
     {
-        /* aimed at the middle of "下页", the contact landed 26 px high */
+        /* aimed at the middle of "下页", the contact landed 12 px high */
         look_v3_init(&m, 18);
         m.visible = 1;
         look_v3_arm(&m);
-        look_v3_touch(&m, 1, BTN_NEXT_X0 + 20, BTN_Y0 - 26);
+        look_v3_touch(&m, 1, NEXT_X0 + 20, NEXT_Y0 + 13 - 12);
         CHECK(m.zone == LZ_NEXT,
-              "a press 26 px above the button must reach it, zone %d", m.zone);
-        /* the same for the button next to it */
+              "a press 12 px above the aim must reach the band, zone %d", m.zone);
+        /* the same for the close button, which spans both pager rows */
         look_v3_init(&m, 18);
         m.visible = 1;
         look_v3_arm(&m);
-        look_v3_touch(&m, 1, BTN_CLOSE_X0 + 20, BTN_Y0 - 26);
+        look_v3_touch(&m, 1, CLOSE_X0 + 20, CLOSE_Y0 + 27 - 12);
         CHECK(m.zone == LZ_CLOSE,
-              "a press 26 px above the close button must reach it, zone %d",
+              "a press 12 px above the aim must reach the close button, zone %d",
               m.zone);
-        /* the contact landed 15 px to the left of the plus button */
+        /* the contact landed 8 px to the left of the plus button */
         look_v3_init(&m, 18);
         m.visible = 1;
         look_v3_arm(&m);
-        look_v3_touch(&m, 1, PLUS_X0 - 15, STR_ROW_Y0 + 4);
+        look_v3_touch(&m, 1, PLUS_HIT_X0, STR_ROW_Y0 + 4);
         CHECK(m.zone == LZ_PLUS,
-              "a press 15 px left of the plus button must reach it, zone %d",
+              "a press at the left edge of the plus target must reach it, zone %d",
               m.zone);
-        /* and 15 px to the right of the minus button */
+        /* and 8 px to the right of the minus button */
         look_v3_init(&m, 18);
         m.visible = 1;
         look_v3_arm(&m);
-        look_v3_touch(&m, 1, MINUS_X1 + 15, STR_ROW_Y0 + 4);
+        look_v3_touch(&m, 1, MINUS_HIT_X1 - 1, STR_ROW_Y0 + 4);
         CHECK(m.zone == LZ_MINUS,
-              "a press 15 px right of the minus button must reach it, zone %d",
+              "a press at the right edge of the minus target must reach it, zone %d",
               m.zone);
+        /* The minus and the plus are 46 px wide - the width that worked
+         * in V3.2, where the user hit the minus 15 times in a row. */
+        CHECK(MINUS_X1 - MINUS_X0 >= 46, "the minus button is too narrow");
+        CHECK(PLUS_X1 - PLUS_X0 >= 46, "the plus button is too narrow");
+        CHECK(STR_ROW_Y1 - STR_ROW_Y0 >= 40, "the strength row is too thin");
+        /* The slider answers over the whole box: a press on the value
+         * sets the strength, nothing in the strength row is dead. */
+        look_v3_init(&m, 18);
+        m.visible = 1;
+        look_v3_arm(&m);
+        look_v3_touch(&m, 1, STR_LBL_X + 30, STR_ROW_Y0 + 4);
+        CHECK(m.zone == LZ_TRACK,
+              "a press on the value reaches the slider, zone %d", m.zone);
         /* a row press landed anywhere inside the 44 px band */
         look_v3_init(&m, 18);
         m.visible = 1;
@@ -381,7 +422,7 @@ int main(void) {
     m.visible = 1;
     look_v3_touch(&m, 0, 0, 0);
     tap(&m, PANEL_X, row_y(0));
-    tap(&m, NEXT_TAP, BTN_Y0 + 4);                    /* page 1 */
+    tap(&m, NEXT_TAP, NEXT_Y0 + 4);                    /* page 1 */
     tap(&m, PANEL_X, row_y(1));                       /* slot 9 (page 1) */
     look_v3_close(&m);
     m.visible = 1;
@@ -415,7 +456,7 @@ int main(void) {
             m.page = last_page;
             tap(&m, PANEL_X, row_y(last_row));
             CHECK(m.sel == n, "%d looks: the last slot can be picked, got %d", n, m.sel);
-            tap(&m, NEXT_TAP, BTN_Y0 + 4);
+            tap(&m, NEXT_TAP, NEXT_Y0 + 4);
             CHECK(m.page == last_page, "%d looks: no page past the last one", n);
             if (n % LOOK_ROWS) {
                 CHECK(look_v3_row_at(look_v3_page_top(&m), n, PANEL_X,
