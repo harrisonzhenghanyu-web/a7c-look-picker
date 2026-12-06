@@ -51,6 +51,10 @@ ROW_STEP 44                      档位行步距（硬约束，见下）
 画在那条线以下的控件，命中矩形写得再大也没用 —— 手指根本落不到那块玻璃上。
 这条线以 `TOUCH_MAX_Y` 写进了 `src/look_menu.h`，版式检查会拦住任何越线的控件。
 
+**取证工具**：`tools/check_bottom_buttons.py --body` 一次插线就能给出
+底部三键的结论（PASS / FAIL / INCONCLUSIVE），三种判据分别见
+`docs/04-verified.md` 第 7.14.6 节。
+
 ### 行距 44 px 不能动
 
 119 次真机行按压落点相对行内偏移 0..42 px，命中带只有 44 px（最差差 2 px 串行）。
