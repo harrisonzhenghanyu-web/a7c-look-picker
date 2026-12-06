@@ -31,7 +31,7 @@
  *     nothing.
  *
  * On V3.2 the same button floated over the live view at x 350..396 - the
- * middle of the screen - and the user hit it 15 times in a row. So the
+ * middle of the frame - and the user hit it 15 times in a row. So the
  * controls go back there: a toolbar at the lower middle of the screen
  * with the minus, the slider and the plus. The panel keeps the value.
  *
@@ -135,8 +135,9 @@
  *
  * This is where the same controls lived in V3.2, and the user hit the
  * minus 15 times in a row there - at x 350..396, the middle of the
- * screen, far away from the edge where the contact of a button
- * scatters over 40 px. The minus keeps that position in V3.6.
+ * frame (its centre at 373), far away from the edge where the contact
+ * of a button scatters over 40 px. The minus keeps that position in
+ * V3.6.
  *
  * The bar sits higher than in V3.2 (y 368..430 instead of 420..472),
  * because the body does not report touches below y 441: in V3.2 only
