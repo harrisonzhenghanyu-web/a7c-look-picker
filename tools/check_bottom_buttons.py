@@ -75,13 +75,19 @@ TRACK_Y0, TRACK_Y1 = 356, 370
 # untested, so a hit there would be a surprise, not a failure.
 LOWEST_X_SEEN = 37
 # A session that ran another build disagrees with the current geometry.
-# The threshold is a share of the presses, not a fixed number: a session
-# of 10 presses can be off by one and still be the same build, a session
-# of 120 cannot. The floor keeps a tiny session from being called stale
-# over one dropped press (the first press after the panel opens is
-# swallowed, and its zone stays empty).
-MISMATCH_RATIO = 0.15
-MISMATCH_FLOOR = 3
+#
+# The disagreement that matters is a press that landed on one control and
+# is now on a DIFFERENT control ("sharp"). A press that was swallowed -
+# the first one after the panel opens, which the body drops - reads as
+# "no control" on both sides and is only noise: it says nothing about
+# which build ran.
+#
+# The old builds disagree sharply on 43-52% of their presses (measured on
+# the three recorded sessions), while a session of the current build
+# disagrees on none. The threshold is therefore low and absolute: two
+# presses landing on different controls are already proof of another
+# build, one is not enough to throw a session away.
+SHARP_LIMIT = 2
 
 
 def parse(path: Path) -> list[list[str]]:
@@ -140,8 +146,12 @@ def verdict(session: list[str], g: dict) -> tuple[str, list[str]]:
     for p in ps:
         p["now"] = hit(g, p["x"], p["y"])
     mismatch = [p for p in ps if p["now"] != ZONE.get(p["z"], "")]
+    sharp = [p for p in ps
+             if ZONE.get(p["z"], "") != "NONE" and p["now"] != ZONE.get(p["z"], "")]
     lines.append("  presses whose zone changes under the current "
                  "geometry: %d of %d" % (len(mismatch), len(ps)))
+    lines.append("  of those, %d landed on one control and are now on a "
+                 "different one" % len(sharp))
 
     # 1. the three buttons, as the running code saw them
     missed = []
@@ -157,10 +167,11 @@ def verdict(session: list[str], g: dict) -> tuple[str, list[str]]:
 
     # a session of another build cannot answer the question: the zones it
     # recorded come from a layout that is not the one on disk now
-    if len(mismatch) >= max(MISMATCH_FLOOR, int(len(ps) * MISMATCH_RATIO)):
+    if len(sharp) >= SHARP_LIMIT:
         return "INCONCLUSIVE", lines + [
-            "  this session ran another build (the layout shifted under it), "
-            "so it cannot answer the question about the bottom row",
+            "  this session ran another build (%d presses landed on one "
+            "control and are now on a different one), so it cannot answer "
+            "the question about the bottom row" % len(sharp),
             "  reboot the body onto the current build and repeat the test"]
 
     ok = not missed
@@ -239,7 +250,8 @@ def selftest() -> int:
     # a trace from the old build: the zones do not match the current
     # geometry, so it must not be judged as a failure of the new one
     stale = ["attach looks=18"]
-    for x, y, z in ((140, 52, 8), (82, 355, 2), (193, 400, 3)):
+    for x, y, z in ((140, 52, 8), (82, 355, 2), (193, 400, 3),
+                    (72, 338, 1), (47, 114, 1)):
         stale.append("s=5 x=%d y=%d z0=0 z=%d sel=1 str=10 n=18" % (x, y, z))
     state, lines = verdict(stale, g)
     print("synthetic stale-build case: %s" % state)
@@ -248,6 +260,22 @@ def selftest() -> int:
     if state != "INCONCLUSIVE":
         print("selftest FAILED: a trace of an older build must be "
               "inconclusive, not a verdict")
+        return 1
+
+    # a session of the current build in which the first press was
+    # swallowed (the body drops it, so it reads as "no control"): that
+    # must not be mistaken for another build
+    swallowed = ["attach looks=18"]
+    for x, y, z in ((36, 414, 2), (100, 410, 3), (180, 412, 8),
+                    (36, 362, 4), (36, 120, 1)):
+        swallowed.append("s=5 x=%d y=%d z0=0 z=%d sel=1 str=10 n=18"
+                         % (x, y, z))
+    swallowed.append("s=5 x=36 y=114 z0=0 z=0 sel=1 str=10 n=18")
+    state, lines = verdict(swallowed, g)
+    print("synthetic swallowed-press case: %s" % state)
+    if state != "PASS":
+        print("selftest FAILED: a swallowed press must not make the session "
+              "look like another build")
         return 1
 
     print("selftest OK")
