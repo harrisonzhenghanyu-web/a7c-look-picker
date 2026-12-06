@@ -90,18 +90,20 @@ def main() -> int:
 
     errors = []
 
-    # the panel
-    if d["RAIL_X1"] != FRAME_W:
-        errors.append(f"the panel ends at {d['RAIL_X1']}, not at the frame edge")
-    if d["RAIL_X0"] < FRAME_W // 2:
-        errors.append(f"the panel starts at {d['RAIL_X0']}, it has to stand on the right")
+    # the panel: it stands on one edge of the frame, the live view on the
+    # other. Which edge does not matter to the rules below.
+    if d["RAIL_X0"] != 0 and d["RAIL_X1"] != FRAME_W:
+        errors.append("the panel has to stand on one edge of the frame")
     if (d["RAIL_X1"] - d["RAIL_X0"]) * 100 // FRAME_W > 40:
         errors.append(f"the panel covers {(d['RAIL_X1'] - d['RAIL_X0']) * 100 // FRAME_W}% "
                       "of the frame")
     if d["INNER_X0"] <= d["RAIL_X0"] or d["INNER_X1"] >= d["RAIL_X1"]:
         errors.append("panel padding is inverted")
-    if d["EDGE_X"] != d["RAIL_X0"]:
-        errors.append("the seam must sit on the panel edge")
+    if d["RAIL_X0"] == 0:
+        if d["EDGE_X"] != d["RAIL_X1"] - 1:
+            errors.append("the seam must sit on the panel edge that faces the live view")
+    elif d["EDGE_X"] != d["RAIL_X0"]:
+        errors.append("the seam must sit on the panel edge that faces the live view")
     if d["BOX_EDGE"] != 1:
         errors.append(f"the frame is {d['BOX_EDGE']} px, it has to be 1 px")
 
@@ -145,8 +147,8 @@ def main() -> int:
     # the title row
     if d["COUNTER_X0"] < d["INNER_X0"] + d["TITLE_W"]:
         errors.append("the position counter overlaps the title")
-    if d["COUNTER_X0"] + d["COUNTER_W"] > d["RAIL_X1"]:
-        errors.append("the position counter leaves the panel")
+    if d["COUNTER_X0"] + d["COUNTER_W"] > d["INNER_X1"]:
+        errors.append("the position counter leaves the padded area")
     if d["COUNTER_W"] < 50:
         errors.append("the position counter is too narrow for 18/18")
 
@@ -206,9 +208,10 @@ def main() -> int:
         return 1
 
     print("layout OK")
+    live = (d["RAIL_X0"] if d["RAIL_X0"] else FRAME_W - d["RAIL_X1"])
     print(f"  panel       x {d['RAIL_X0']}..{d['RAIL_X1']} "
           f"({(d['RAIL_X1'] - d['RAIL_X0']) * 100 // FRAME_W}% of the frame), "
-          f"live view {d['RAIL_X0']} px")
+          f"live view {live} px")
     print(f"  title       {d['TITLE_Y0']}..{d['TITLE_Y1']}, "
           f"counter at {d['COUNTER_X0']}..{d['COUNTER_X0'] + d['COUNTER_W']}")
     print(f"  switch      {d['SEG_Y0']}..{d['SEG_Y1']}, "

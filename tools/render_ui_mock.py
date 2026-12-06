@@ -235,8 +235,7 @@ def main() -> int:
         # title row: the name on the left, the position on the right
         text(img, (INNER_X0, d["TITLE_Y0"] + 1), "LOOK 滤镜", F)
         counter = f"{current}/{len(looks)}" if current > 0 else f"--/{len(looks)}"
-        cw = text_w(draw, counter, F)
-        text(img, (d["COUNTER_X0"] + d["COUNTER_W"] - cw, d["TITLE_Y0"] + 1), counter, F)
+        text(img, (d["COUNTER_X0"], d["TITLE_Y0"] + 1), counter, F)
 
         # the two-way switch
         for x0, x1, label, active in (
@@ -245,8 +244,7 @@ def main() -> int:
             box = (x0, d["SEG_Y0"], x1, d["SEG_Y1"])
             blend(img, box, pal["SEG_ON"] if active else pal["BOX"])
             frame(img, box, pal["SEG_ON_EDGE"] if active else pal["BOX_EDGE"])
-            w = text_w(draw, label, F)
-            text(img, (x0 + (x1 - x0 - w) // 2, d["SEG_Y0"] + 2), label, F)
+            text(img, (x0 + d["LABEL_PAD"], d["SEG_Y0"] + 2), label, F)
 
         # the list: every look in its own box, numbered like the native menu
         for row in range(rows):
@@ -270,16 +268,13 @@ def main() -> int:
             box = (x0, d["STR_ROW_Y0"], x1, d["STR_ROW_Y1"])
             blend(img, box, pal["BOX"])
             frame(img, box, pal["BOX_EDGE"])
-            w = text_w(draw, label, F)
-            text(img, (x0 + (x1 - x0 - w) // 2, d["STR_ROW_Y0"] + 1), label, F)
+            text(img, (x0 + d["LABEL_PAD"], d["STR_ROW_Y0"] + 1), label, F)
         box = (d["STR_LBL_X"], d["STR_ROW_Y0"], d["STR_LBL_X"] + d["STR_LBL_W"],
                d["STR_ROW_Y1"])
         blend(img, box, pal["STR"])
         frame(img, box, pal["STR_EDGE"])
         label = f"强度 {strength * 10}%"
-        w = text_w(draw, label, F)
-        text(img, (d["STR_LBL_X"] + (d["STR_LBL_W"] - w) // 2, d["STR_ROW_Y0"] + 1),
-             label, F)
+        text(img, (d["STR_LBL_X"] + d["LABEL_PAD"], d["STR_ROW_Y0"] + 1), label, F)
 
         # the track: ten little boxes, so the steps are visible
         span = d["TRACK_X1"] - d["TRACK_X0"]
@@ -300,8 +295,7 @@ def main() -> int:
             box = (x0, d["BTN_Y0"], x1, d["BTN_Y1"])
             blend(img, box, pal["BOX"] if live else pal["BOX_DIM"])
             frame(img, box, pal["BOX_EDGE"] if live else pal["BOX_DIM_EDGE"])
-            w = text_w(draw, label, F)
-            text(img, (x0 + (x1 - x0 - w) // 2, d["BTN_Y0"] + 5), label, F)
+            text(img, (x0 + d["LABEL_PAD"], d["BTN_Y0"] + 5), label, F)
 
         if annotate:
             # Call-out boxes with the label in the live view, so nothing is
@@ -310,6 +304,8 @@ def main() -> int:
             # other as soon as the panel moves.
             cyan = (0, 226, 232, 255)
             chip_bg = (0, 20, 24, 210)
+            # the chips live in the live view, on the side the panel is not
+            live_x = 636 if RAIL_X0 == 0 else 400
 
             def chip(x_right, y, label):
                 w = text_w(draw, label, f_small)
@@ -319,7 +315,9 @@ def main() -> int:
                 draw.text((x, y), label, font=f_small, fill=cyan)
                 return x - 3, y + 8
 
-            def box(x0, y0, x1, y1, label, x_right=400, chip_y=None):
+            def box(x0, y0, x1, y1, label, x_right=None, chip_y=None):
+                if x_right is None:
+                    x_right = live_x
                 draw.rectangle([x0, y0, x1, y1], outline=cyan, width=1)
                 if chip_y is None:
                     chip_y = (y0 + y1) // 2 - 8
@@ -327,24 +325,25 @@ def main() -> int:
                 draw.line([cx, cy, x1, cy], fill=cyan, width=1)
 
             box(INNER_X0, d["TITLE_Y0"], INNER_X0 + 110, d["TITLE_Y1"], "标题",
-                x_right=400, chip_y=6)
+                chip_y=6)
             box(d["COUNTER_X0"], d["TITLE_Y0"], d["COUNTER_X0"] + d["COUNTER_W"],
-                d["TITLE_Y1"], "位置计数", x_right=250, chip_y=6)
+                d["TITLE_Y1"], "位置计数", x_right=live_x - 150, chip_y=6)
             box(d["SEG_ON_X0"], d["SEG_Y0"], d["SEG_ON_X1"], d["SEG_Y1"], "LOOK 开",
-                x_right=400, chip_y=40)
+                chip_y=40)
             box(d["SEG_OFF_X0"], d["SEG_Y0"], d["SEG_OFF_X1"], d["SEG_Y1"], "LOOK 关",
-                x_right=250, chip_y=40)
+                x_right=live_x - 150, chip_y=40)
             box(d["ROW_X0"], d["LIST_Y0"], d["ROW_X1"],
                 d["LIST_Y0"] + (rows - 1) * d["ROW_STEP"] + d["ROW_H"],
-                f"列表 {rows} 行 × {d['ROW_H']} px", x_right=400, chip_y=190)
+                f"列表 {rows} 行 × {d['ROW_H']} px", chip_y=190)
             box(d["MINUS_X0"], d["STR_ROW_Y0"], d["PLUS_X1"], d["STR_ROW_Y1"],
-                "强度行", x_right=250, chip_y=388)
+                "强度行", x_right=live_x - 150, chip_y=388)
             box(d["TRACK_X0"], d["TRACK_Y0"], d["TRACK_X1"], d["TRACK_Y1"],
-                "轨道 10 段", x_right=250, chip_y=412)
+                "轨道 10 段", x_right=live_x - 150, chip_y=412)
             box(d["BTN_PREV_X0"], d["BTN_Y0"], d["BTN_CLOSE_X1"], d["BTN_Y1"],
-                "底部三键", x_right=250, chip_y=436)
-            chip(400, 150, f"面板 {RAIL_X1 - RAIL_X0} px")
-            chip(400, 172, f"取景区 {RAIL_X0} px")
+                "底部三键", x_right=live_x - 150, chip_y=436)
+            live = RAIL_X0 if RAIL_X0 else 640 - RAIL_X1
+            chip(live_x, 150, f"面板 {RAIL_X1 - RAIL_X0} px")
+            chip(live_x, 172, f"取景区 {live} px")
 
         out = outdir / f"ui-mock-{name}.png"
         img.convert("RGB").save(out)

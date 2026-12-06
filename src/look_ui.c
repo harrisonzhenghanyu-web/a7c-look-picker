@@ -391,13 +391,14 @@ static const unsigned char C_TRACK_OFF_EDGE[4] = {86, 100, 124, 150};
 #define LBL_PLUS    (LBL_MINUS + 1)
 #define LBL_COUNT   (LBL_PLUS + 1)
 
-/* Where the text of a label sits in its own box. */
+/* Where the text of a label sits in its own box.
+ *
+ * Every label is left aligned: the body has one font id and one colour,
+ * and a label that is centred in its box would need the alignment to
+ * work on this firmware - which is not something the offline build can
+ * prove. Left aligned needs nothing. */
 static unsigned label_align(int index) {
-    if (index == LBL_COUNTER) return ALIGN_RIGHT;
-    if (index == LBL_SEG_ON || index == LBL_SEG_OFF ||
-        index == LBL_STR || index == LBL_MINUS || index == LBL_PLUS ||
-        index == LBL_PREV || index == LBL_NEXT || index == LBL_CLOSE)
-        return ALIGN_CENTER;
+    (void)index;
     return ALIGN_LEFT;
 }
 
@@ -455,11 +456,11 @@ static void draw(void) {
     place(ui.seg_off, 0, SEG_OFF_X0, SEG_Y0, SEG_OFF_X1 - SEG_OFF_X0, SEG_Y1 - SEG_Y0);
     style(ui.seg_off, off_active ? C_SEG_OFF : C_BOX,
           off_active ? C_SEG_OFF_EDGE : C_BOX_EDGE);
-    place(ui.labels[LBL_SEG_ON], 1, SEG_ON_X0, SEG_Y0,
-          SEG_ON_X1 - SEG_ON_X0, SEG_Y1 - SEG_Y0);
+    place(ui.labels[LBL_SEG_ON], 1, SEG_ON_X0 + LABEL_PAD, SEG_Y0,
+          SEG_W - LABEL_PAD, SEG_Y1 - SEG_Y0);
     ui.set_text(ui.labels[LBL_SEG_ON], "LOOK 开");
-    place(ui.labels[LBL_SEG_OFF], 1, SEG_OFF_X0, SEG_Y0,
-          SEG_OFF_X1 - SEG_OFF_X0, SEG_Y1 - SEG_Y0);
+    place(ui.labels[LBL_SEG_OFF], 1, SEG_OFF_X0 + LABEL_PAD, SEG_Y0,
+          SEG_W - LABEL_PAD, SEG_Y1 - SEG_Y0);
     ui.set_text(ui.labels[LBL_SEG_OFF], "LOOK 关");
 
     /* the list: numbered, like the camera's own menu, every row in its
@@ -502,24 +503,24 @@ static void draw(void) {
           STR_ROW_Y1 - STR_ROW_Y0);
     style(ui.minus_btn, m->zone == LZ_MINUS ? C_BTN_DOWN : C_BOX,
           m->zone == LZ_MINUS ? C_BTN_DOWN_EDGE : C_BOX_EDGE);
-    place(ui.labels[LBL_MINUS], 1, MINUS_X0, STR_ROW_Y0,
-          MINUS_X1 - MINUS_X0, STR_ROW_Y1 - STR_ROW_Y0);
+    place(ui.labels[LBL_MINUS], 1, MINUS_X0 + LABEL_PAD, STR_ROW_Y0,
+          MINUS_X1 - MINUS_X0 - LABEL_PAD, STR_ROW_Y1 - STR_ROW_Y0);
     ui.set_text(ui.labels[LBL_MINUS], "-");
 
     snprintf(ui.texts[LBL_STR], sizeof ui.texts[LBL_STR], "强度 %d%%",
              strength * 10);
     place(ui.str_box, 0, STR_LBL_X, STR_ROW_Y0, STR_LBL_W, STR_ROW_Y1 - STR_ROW_Y0);
     style(ui.str_box, C_STR, C_STR_EDGE);
-    place(ui.labels[LBL_STR], 1, STR_LBL_X, STR_ROW_Y0, STR_LBL_W,
-          STR_ROW_Y1 - STR_ROW_Y0);
+    place(ui.labels[LBL_STR], 1, STR_LBL_X + LABEL_PAD, STR_ROW_Y0,
+          STR_LBL_W - LABEL_PAD, STR_ROW_Y1 - STR_ROW_Y0);
     ui.set_text(ui.labels[LBL_STR], ui.texts[LBL_STR]);
 
     place(ui.plus_btn, 0, PLUS_X0, STR_ROW_Y0, PLUS_X1 - PLUS_X0,
           STR_ROW_Y1 - STR_ROW_Y0);
     style(ui.plus_btn, m->zone == LZ_PLUS ? C_BTN_DOWN : C_BOX,
           m->zone == LZ_PLUS ? C_BTN_DOWN_EDGE : C_BOX_EDGE);
-    place(ui.labels[LBL_PLUS], 1, PLUS_X0, STR_ROW_Y0, PLUS_X1 - PLUS_X0,
-          STR_ROW_Y1 - STR_ROW_Y0);
+    place(ui.labels[LBL_PLUS], 1, PLUS_X0 + LABEL_PAD, STR_ROW_Y0,
+          PLUS_X1 - PLUS_X0 - LABEL_PAD, STR_ROW_Y1 - STR_ROW_Y0);
     ui.set_text(ui.labels[LBL_PLUS], "+");
 
     /* the track: ten little boxes, so the steps of the finger are visible */
@@ -540,8 +541,8 @@ static void draw(void) {
           !multi ? C_BOX_DIM : (m->zone == LZ_PREV ? C_BTN_DOWN : C_BOX),
           !multi ? C_BOX_DIM_EDGE :
                   (m->zone == LZ_PREV ? C_BTN_DOWN_EDGE : C_BOX_EDGE));
-    place(ui.labels[LBL_PREV], 1, BTN_PREV_X0, BTN_Y0,
-          BTN_PREV_X1 - BTN_PREV_X0, BTN_Y1 - BTN_Y0);
+    place(ui.labels[LBL_PREV], 1, BTN_PREV_X0 + LABEL_PAD, BTN_Y0,
+          BTN_W - LABEL_PAD, BTN_Y1 - BTN_Y0);
     ui.set_text(ui.labels[LBL_PREV], "上页");
 
     place(ui.next_btn, 0, BTN_NEXT_X0, BTN_Y0, BTN_NEXT_X1 - BTN_NEXT_X0,
@@ -550,16 +551,16 @@ static void draw(void) {
           !multi ? C_BOX_DIM : (m->zone == LZ_NEXT ? C_BTN_DOWN : C_BOX),
           !multi ? C_BOX_DIM_EDGE :
                   (m->zone == LZ_NEXT ? C_BTN_DOWN_EDGE : C_BOX_EDGE));
-    place(ui.labels[LBL_NEXT], 1, BTN_NEXT_X0, BTN_Y0,
-          BTN_NEXT_X1 - BTN_NEXT_X0, BTN_Y1 - BTN_Y0);
+    place(ui.labels[LBL_NEXT], 1, BTN_NEXT_X0 + LABEL_PAD, BTN_Y0,
+          BTN_W - LABEL_PAD, BTN_Y1 - BTN_Y0);
     ui.set_text(ui.labels[LBL_NEXT], "下页");
 
     place(ui.close_btn, 0, BTN_CLOSE_X0, BTN_Y0, BTN_CLOSE_X1 - BTN_CLOSE_X0,
           BTN_Y1 - BTN_Y0);
     style(ui.close_btn, m->zone == LZ_CLOSE ? C_BTN_DOWN : C_BOX,
           m->zone == LZ_CLOSE ? C_BTN_DOWN_EDGE : C_BOX_EDGE);
-    place(ui.labels[LBL_CLOSE], 1, BTN_CLOSE_X0, BTN_Y0,
-          BTN_CLOSE_X1 - BTN_CLOSE_X0, BTN_Y1 - BTN_Y0);
+    place(ui.labels[LBL_CLOSE], 1, BTN_CLOSE_X0 + LABEL_PAD, BTN_Y0,
+          BTN_W - LABEL_PAD, BTN_Y1 - BTN_Y0);
     ui.set_text(ui.labels[LBL_CLOSE], "收起");
 }
 

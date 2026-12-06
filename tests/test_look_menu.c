@@ -52,7 +52,7 @@ static int row_y(int row) {
 
 /* Two touch areas: inside the panel, and on the live view next to it. */
 #define PANEL_X (RAIL_X0 + 20)
-#define VIEW_X  (RAIL_X0 - 40)
+#define VIEW_X  (RAIL_X1 + 40)
 
 /* The two segments of the LOOK switch. */
 #define SEG_ON_TAP  (SEG_ON_X0 + 10)
@@ -67,9 +67,9 @@ int main(void) {
     struct look_v3 m;
 
     /* --- geometry ---------------------------------------------------- */
-    CHECK(RAIL_X0 == 412, "the panel starts at 412");
-    CHECK(RAIL_X1 == 640, "the panel ends at the right edge of the frame");
-    CHECK(RAIL_X0 > 320, "the panel sits on the right, like the camera's own menu");
+    CHECK(RAIL_X0 == 0, "the panel starts at the left edge of the frame");
+    CHECK(RAIL_X1 == 228, "the panel is 228 px wide");
+    CHECK(EDGE_X == RAIL_X1 - 1, "the seam sits on the edge that faces the live view");
     CHECK(ROW_STEP == 44, "the row step is the 44 px the finger can hit");
     CHECK(LIST_Y0 + LOOK_ROWS * ROW_STEP <= STR_ROW_Y0,
           "the list must not run into the strength row");
@@ -227,9 +227,9 @@ int main(void) {
     change = tap(&m, RAIL_X1 + 20, TRACK_Y0 + 4);
     CHECK((change & LOOK_STRENGTH) == 0,
           "a tap right of the panel must not change the strength");
-    change = tap(&m, RAIL_X0 - 1, TRACK_Y0 + 4);
+    change = tap(&m, RAIL_X1 + 2, TRACK_Y0 + 4);
     CHECK((change & LOOK_STRENGTH) == 0,
-          "a tap left of the panel must not change the strength");
+          "a tap just past the panel must not change the strength");
 
     /* --- strength ------------------------------------------------------ */
     look_v3_init(&m, 18);

@@ -38,14 +38,18 @@
  * screen. A press that carries such a coordinate is not a tap. */
 #define LOOK_TOUCH_INVALID 32767
 
-/* The panel: on the right, like the camera's own menu. */
-#define RAIL_X1 640
-#define RAIL_X0 412
+/* The panel: on the left, the way it was up to V3.2.
+ *
+ * Every coordinate is derived from RAIL_X0 / RAIL_X1, so moving the panel
+ * back to the right is three constants. */
+#define RAIL_X1 228
+#define RAIL_X0 0
 #define RAIL_PAD 4
 #define INNER_X0 (RAIL_X0 + RAIL_PAD)
 #define INNER_X1 (RAIL_X1 - 12)
-/* the 1 px seam between the panel and the live view */
-#define EDGE_X   (RAIL_X0)
+/* the 1 px seam between the panel and the live view: it always sits on
+ * the edge of the panel that faces the live view */
+#define EDGE_X   (RAIL_X1 - 1)
 
 /* The edge of every box, in px. */
 #define BOX_EDGE 1
@@ -55,7 +59,13 @@
 #define TITLE_Y1   32
 #define TITLE_W    116
 #define COUNTER_W  62
-#define COUNTER_X0 (INNER_X1 - COUNTER_W)
+/* the counter sits after the title, not at the far edge: every label on
+ * this body is left aligned, so the position of a label is given by the
+ * box it is drawn in */
+#define COUNTER_X0 (INNER_X0 + TITLE_W)
+
+/* The text inside a box keeps this much distance to the frame. */
+#define LABEL_PAD  8
 
 /* the two-way switch under the title: LOOK 开 / LOOK 关 */
 #define SEG_Y0    36

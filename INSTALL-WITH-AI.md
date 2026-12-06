@@ -58,7 +58,7 @@ harrisonzhenghanyu-web/a7c-look-picker 的 v3.0 版本装进我手上的 ILCE-7C
 - 读 README.md / INSTALL.md / AI-BRIEF.md，把关键约束复述给我确认一次，尤其：
   "等 30 秒–1 分钟"、"相机每次 service 会话结束就掉 USB"、"蓝牙要开着"。
 - 核对产物哈希（与 INSTALL.md 第 10 节的表比）：
-  dist/a7c-look-v3.so 13532 B md5 a515321ea076c19e0a38abf792e5a2d5
+  dist/a7c-look-v3.so 13532 B md5 f84abd3f76ed2a5ac6b3f4606526648c
   dist/zvc_v3_loader.elf 5536 B md5 a685e6d092c780301126691d3fac22d3
   dist/a7c-look-guard.elf 17464 B md5 f796c88aea8b27a28d3391d15059fd1d
   packages/upstream/default-18-film.bin 38832 B md5 9f680424a77fc0099733b8392ff2ad37

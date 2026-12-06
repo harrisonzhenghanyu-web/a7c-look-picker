@@ -192,39 +192,40 @@ def main() -> int:
     print("panel    : x %d..%d  (%d px, %d%% of the 640 px frame)"
           % (g["RAIL_X0"], g["RAIL_X1"], g["RAIL_X1"] - g["RAIL_X0"],
              100 * (g["RAIL_X1"] - g["RAIL_X0"]) // 640))
+    print("live view: %d px"
+          % (g["RAIL_X0"] if g["RAIL_X0"] else 640 - g["RAIL_X1"]))
     print("rows     : %d per page, step %d, height %d, list %d..%d"
           % (g["LOOK_ROWS"], g["ROW_STEP"], g["ROW_H"], g["LIST_Y0"],
              g["LIST_Y0"] + g["LOOK_ROWS"] * g["ROW_STEP"]))
 
     # 1. the recorded presses
     #
-    # The panel used to stand on the left (x 0..244) and the strength bar
-    # floated over the live view at the bottom right. The panel now stands
-    # on the right, so:
+    # The panel stands on the left again (0..228) and the old session was
+    # made with a panel on the left as well (0..244), so most of its
+    # presses land on the panel again - but on a different control,
+    # because the layout changed. Two things have to hold:
     #
-    #   * every press of the old list is on the live view now and has to
-    #     change nothing - that is the whole point of moving the panel;
-    #   * the presses of the old floating strength bar now land on the
-    #     buttons of the new bottom row. They are reported, because the
+    #   * a press that was on the live view stays on the live view: the
+    #     panel must not grow over the scene;
+    #   * the presses that land on a control are listed, because the
     #     place the finger learned is not the place the finger has to go
     #     any more.
-    old_panel_x = 244
-    moved = []
+    old_panel_x1 = 244          # the V3.2 panel was 244 px wide on the left
+    inside = []
     leaked = []
     for x, y, z0 in presses:
         got = hit(g, x, y)
         if got == "NONE":
             continue
-        if x < old_panel_x:
+        if x >= old_panel_x1:
             leaked.append((x, y, CODE_NAME.get(z0, "?"), got))
         else:
-            moved.append((x, y, CODE_NAME.get(z0, "?"), got))
-    print("presses of the old panel that reach a control now: %d" % len(leaked))
+            inside.append((x, y, CODE_NAME.get(z0, "?"), got))
+    print("presses on the live view that now reach a control: %d" % len(leaked))
     for x, y, want, got in leaked[:args.show]:
         print("    (%3d,%3d)  was %-6s -> now %-6s" % (x, y, want, got))
-    print("presses of the old floating strength bar: %d (they reach the "
-          "bottom row of the new panel)" % len(moved))
-    for x, y, want, got in moved[:8]:
+    print("presses on the panel: %d of %d" % (len(inside), len(presses)))
+    for x, y, want, got in inside[:8]:
         print("    (%3d,%3d)  was %-6s -> now %-6s" % (x, y, want, got))
 
     # 2. the error envelope of every control
@@ -241,8 +242,7 @@ def main() -> int:
 
     if leaked or bad:
         return 1
-    print("OK: every press of the old panel stays on the live view, "
-          "every aim lands on its control")
+    print("OK: the live view reaches no control, every aim lands on its control")
     return 0
 
 
