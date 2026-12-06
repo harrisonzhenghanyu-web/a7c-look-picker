@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Static layout check for the V3 panel.
+"""Static layout check for the V3.3 panel.
 
 The interaction rules are only safe if every drawn control and its hit zone
 agree, and if nothing overlaps. That is hard to eyeball, so this parses the
 geometry straight out of src/look_menu.h and asserts the invariants.
 
-The panel sits on the left; the strength bar floats over the live view, so
-the two are checked as separate areas.
+The panel sits on the right, the way the camera's own menu does, and every
+control is drawn in a box with a 1 px edge. The checks below are the ones
+the body taught us: the 44 px row step, the 26 px the finger loses at the
+bottom of the screen, the 15 px it loses next to a button.
 """
 from __future__ import annotations
 
@@ -16,40 +18,71 @@ from pathlib import Path
 
 HEADER = Path(__file__).resolve().parent.parent / "src" / "look_menu.h"
 
+FRAME_W = 640
+FRAME_H = 480
+# The finger loses this much next to a button, and this much towards the
+# bottom of the screen. Both were measured on the body.
+SLOP_X = 16
+SLOP_Y_BOTTOM = 26
+# The step the finger can hit: 119 row presses of a real session landed
+# 0..42 px inside the band.
+ROW_STEP_MIN = 44
+
 
 def parse_defines(text: str) -> dict:
-    out = {}
-    for m in re.finditer(r"#define\s+(\w+)\s+(\([^)]*\)|[-0-9]+)", text):
-        name, raw = m.group(1), m.group(2)
-        if raw.startswith("("):
-            expr = raw[1:-1]
+    """Object-like #defines, with the derived ones resolved.
+
+    A macro may be a nested expression, e.g.
+        #define BTN_W ((INNER_X1 - INNER_X0 - 2 * BTN_GAP) / 3)
+    so the expression is evaluated in a fixpoint loop instead of with a
+    pattern that stops at the first closing bracket.
+    """
+    raw = {}
+    for line in text.splitlines():
+        line = line.split("/*")[0].split("//")[0]
+        m = re.match(r"\s*#define\s+(\w+)\s+(.+?)\s*$", line)
+        if not m:
+            continue
+        name, expr = m.group(1), m.group(2)
+        if not re.fullmatch(r"[\s0-9a-zA-Z_+\-*/()]+", expr):
+            continue
+        raw[name] = expr
+    env: dict = {}
+    pending = dict(raw)
+    for _ in range(32):
+        if not pending:
+            break
+        progressed = False
+        for name in list(pending):
             try:
-                out[name] = eval(expr, {}, dict(out))
-                continue
+                env[name] = int(eval(pending[name], {"__builtins__": {}}, env))
             except Exception:
                 continue
-        try:
-            out[name] = int(raw)
-        except ValueError:
-            continue
-    return out
+            del pending[name]
+            progressed = True
+        if not progressed:
+            break
+    if pending:
+        raise SystemExit(f"unresolved macros: {sorted(pending)}")
+    return env
 
 
 def main() -> int:
     d = parse_defines(HEADER.read_text(encoding="utf-8"))
-    need = ["RAIL_X0", "RAIL_X1", "INNER_X0", "INNER_X1", "EDGE_X", "LIST_Y0",
-            "ROW_STEP", "ROW_H", "PREV_Y0", "PREV_Y1", "PAGER_DIV_Y",
-            "NEXT_Y0", "NEXT_Y1",
-            "TOGGLE_Y0", "TOGGLE_Y1", "MINUS_X0", "MINUS_X1", "PLUS_X0",
-            "PLUS_X1", "TRACK_X0", "TRACK_X1", "TRACK_Y0", "TRACK_Y1",
-            "TRACK_SEGS", "SEG_H", "STR_BAR_X0", "STR_BAR_X1", "STR_BAR_Y0",
-            "STR_BAR_Y1", "LOOK_ROWS", "LOOK_MAX", "CLOSE_X0", "CLOSE_X1",
-            "CLOSE_Y0", "CLOSE_Y1", "CLOSE_TEXT_X", "CLOSE_TEXT_W",
-            "CLOSE_HIT_X0", "CLOSE_HIT_X1", "CLOSE_HIT_Y0", "CLOSE_HIT_Y1",
-            "TITLE_W", "CUR_Y0", "MINUS_HIT_X0", "MINUS_HIT_X1", "TRACK_HIT_X0",
-            "TRACK_HIT_X1", "PLUS_HIT_X0", "PLUS_HIT_X1",
-            "TOGGLE_X0", "TOGGLE_X1", "TOGGLE_HIT_Y0", "TOGGLE_HIT_Y1",
-            "NEXT_HIT_Y1", "ROW_X0", "ROW_X1"]
+    need = ["RAIL_X0", "RAIL_X1", "INNER_X0", "INNER_X1", "EDGE_X", "BOX_EDGE",
+            "TITLE_Y0", "TITLE_Y1", "TITLE_W", "COUNTER_W", "COUNTER_X0",
+            "SEG_Y0", "SEG_Y1", "SEG_GAP", "SEG_W",
+            "SEG_ON_X0", "SEG_ON_X1", "SEG_OFF_X0", "SEG_OFF_X1",
+            "LIST_Y0", "ROW_STEP", "ROW_H", "ROW_X0", "ROW_X1", "ACCENT_W",
+            "ROW_TEXT_X", "ROW_TEXT_W",
+            "STR_ROW_Y0", "STR_ROW_Y1", "MINUS_X0", "MINUS_X1",
+            "STR_LBL_X", "STR_LBL_W", "PLUS_X0", "PLUS_X1",
+            "TRACK_Y0", "TRACK_Y1", "TRACK_X0", "TRACK_X1", "TRACK_SEGS", "SEG_H",
+            "BTN_Y0", "BTN_Y1", "BTN_GAP", "BTN_W",
+            "BTN_PREV_X0", "BTN_PREV_X1", "BTN_NEXT_X0", "BTN_NEXT_X1",
+            "BTN_CLOSE_X0", "BTN_CLOSE_X1", "BTN_HIT_Y0", "BTN_HIT_Y1",
+            "MINUS_HIT_X0", "MINUS_HIT_X1", "PLUS_HIT_X0", "PLUS_HIT_X1",
+            "TOUCH_SLOP", "LOOK_ROWS", "LOOK_MAX"]
     missing = [n for n in need if n not in d]
     if missing:
         print("missing defines:", missing)
@@ -58,21 +91,29 @@ def main() -> int:
     errors = []
 
     # the panel
-    if d["RAIL_X0"] != 0:
-        errors.append(f"the panel starts at {d['RAIL_X0']}, not at the frame edge")
-    if d["RAIL_X1"] > 640 * 0.40:
-        errors.append(f"the panel covers {d['RAIL_X1'] * 100 // 640}% of the frame")
+    if d["RAIL_X1"] != FRAME_W:
+        errors.append(f"the panel ends at {d['RAIL_X1']}, not at the frame edge")
+    if d["RAIL_X0"] < FRAME_W // 2:
+        errors.append(f"the panel starts at {d['RAIL_X0']}, it has to stand on the right")
+    if (d["RAIL_X1"] - d["RAIL_X0"]) * 100 // FRAME_W > 40:
+        errors.append(f"the panel covers {(d['RAIL_X1'] - d['RAIL_X0']) * 100 // FRAME_W}% "
+                      "of the frame")
     if d["INNER_X0"] <= d["RAIL_X0"] or d["INNER_X1"] >= d["RAIL_X1"]:
         errors.append("panel padding is inverted")
-    if d["EDGE_X"] != d["RAIL_X1"] - 1:
+    if d["EDGE_X"] != d["RAIL_X0"]:
         errors.append("the seam must sit on the panel edge")
+    if d["BOX_EDGE"] != 1:
+        errors.append(f"the frame is {d['BOX_EDGE']} px, it has to be 1 px")
 
+    # the bands, from the top of the frame down
+    list_end = d["LIST_Y0"] + d["LOOK_ROWS"] * d["ROW_STEP"]
     bands = [
-        ("close", d["CLOSE_Y0"], d["CLOSE_Y1"]),
-        ("list", d["LIST_Y0"], d["LIST_Y0"] + d["LOOK_ROWS"] * d["ROW_STEP"]),
-        ("prev", d["PREV_Y0"], d["PREV_Y1"]),
-        ("next", d["NEXT_Y0"], d["NEXT_Y1"]),
-        ("toggle", d["TOGGLE_Y0"], d["TOGGLE_Y1"]),
+        ("title", d["TITLE_Y0"], d["TITLE_Y1"]),
+        ("switch", d["SEG_Y0"], d["SEG_Y1"]),
+        ("list", d["LIST_Y0"], list_end),
+        ("strength", d["STR_ROW_Y0"], d["STR_ROW_Y1"]),
+        ("track", d["TRACK_Y0"], d["TRACK_Y1"]),
+        ("buttons", d["BTN_Y0"], d["BTN_Y1"]),
     ]
     for i in range(len(bands) - 1):
         name_a, a0, a1 = bands[i]
@@ -80,84 +121,83 @@ def main() -> int:
         if a1 > b0:
             errors.append(f"{name_a} ({a0}-{a1}) overlaps {name_b} ({b0}-{b1})")
     for name, y0, y1 in bands:
-        if y1 > 480:
-            errors.append(f"{name} runs past the bottom of the frame ({y1} > 480)")
+        if y1 > FRAME_H:
+            errors.append(f"{name} runs past the bottom of the frame ({y1} > {FRAME_H})")
         if y0 < 0:
             errors.append(f"{name} starts above the frame")
 
-    list_end = d["LIST_Y0"] + d["LOOK_ROWS"] * d["ROW_STEP"]
-    if d["PREV_Y0"] < list_end:
-        errors.append("the pager overlaps the list")
-    if d["PREV_Y0"] - list_end > 12:
-        errors.append("the pager drifts away from the list")
-    if d["ROW_STEP"] - d["ROW_H"] < 2:
-        errors.append("row height leaves no gap between rows")
+    # the list
+    if d["ROW_STEP"] < ROW_STEP_MIN:
+        errors.append(f"the row step is {d['ROW_STEP']} px, the finger needs {ROW_STEP_MIN}")
     if d["ROW_H"] < 40:
         errors.append(f"rows are {d['ROW_H']} px tall, too small for a finger")
-    if d["NEXT_Y0"] - d["PREV_Y1"] < 8:
-        errors.append("the two pager buttons need a visible gap between them")
-    if abs(d["PAGER_DIV_Y"] * 2 - (d["PREV_Y1"] + d["NEXT_Y0"])) > 1:
-        errors.append("the pager separator must sit in the middle of the gap")
-    if d["CLOSE_X1"] > d["INNER_X1"] or d["CLOSE_X0"] < d["INNER_X0"]:
-        errors.append("the close button leaves the padded area")
-    if (d["CLOSE_TEXT_X"] < d["CLOSE_X0"] or
-            d["CLOSE_TEXT_X"] + d["CLOSE_TEXT_W"] > d["CLOSE_X1"]):
-        errors.append("the close label does not fit into the close button")
-    if d["CLOSE_HIT_X1"] > d["RAIL_X1"] or d["CLOSE_HIT_X0"] < d["RAIL_X0"]:
-        errors.append("the close target leaves the panel")
-    if d["CLOSE_X0"] < d["INNER_X0"] + d["TITLE_W"]:
-        errors.append("the close button overlaps the title")
-    if d["CLOSE_HIT_Y1"] > d["CUR_Y0"]:
-        errors.append("the close target reaches the current selection line")
-    if d["CLOSE_HIT_Y0"] > d["CLOSE_Y0"] or d["CLOSE_HIT_Y1"] < d["CLOSE_Y1"]:
-        errors.append("the close target does not cover the close button")
-    if d["CLOSE_HIT_Y1"] > 480:
-        errors.append("the close target runs past the bottom of the frame")
+    if d["ROW_STEP"] - d["ROW_H"] < 2:
+        errors.append("row height leaves no gap between the frames of two rows")
     if d["ROW_X0"] < d["RAIL_X0"] or d["ROW_X1"] > d["RAIL_X1"]:
-        errors.append("the row background leaves the panel")
-    if d["ROW_X1"] - d["ROW_X0"] < 180:
+        errors.append("the row box leaves the panel")
+    if d["ROW_TEXT_X"] < d["ROW_X0"] + d["ACCENT_W"]:
+        errors.append("the name of a look runs into its accent bar")
+    if d["ROW_TEXT_X"] + d["ROW_TEXT_W"] > d["ROW_X1"]:
+        errors.append("the name of a look does not fit into its row")
+    if d["ROW_TEXT_W"] < 150:
         errors.append("the row plate is too narrow for the look names")
 
-    # the floating strength bar
-    if d["STR_BAR_X0"] < d["RAIL_X1"]:
-        errors.append("the strength bar overlaps the panel")
-    if d["STR_BAR_X1"] > 640 or d["STR_BAR_Y1"] > 480:
-        errors.append("the strength bar runs past the frame")
-    if d["TRACK_X0"] <= d["MINUS_X1"] or d["TRACK_X1"] >= d["PLUS_X0"]:
-        errors.append("the slider track overlaps the minus/plus buttons")
-    if (d["TRACK_X1"] - d["TRACK_X0"]) % d["TRACK_SEGS"]:
-        errors.append("the track is not divisible into equal segments")
-    if d["TRACK_X0"] - d["MINUS_X1"] != d["PLUS_X0"] - d["TRACK_X1"]:
-        errors.append("minus and plus margins are not symmetric")
+    # the title row
+    if d["COUNTER_X0"] < d["INNER_X0"] + d["TITLE_W"]:
+        errors.append("the position counter overlaps the title")
+    if d["COUNTER_X0"] + d["COUNTER_W"] > d["RAIL_X1"]:
+        errors.append("the position counter leaves the panel")
+    if d["COUNTER_W"] < 50:
+        errors.append("the position counter is too narrow for 18/18")
+
+    # the two-way switch
+    if d["SEG_ON_X0"] != d["INNER_X0"] or d["SEG_OFF_X1"] != d["INNER_X1"]:
+        errors.append("the switch does not fill the padded area")
+    if d["SEG_ON_X1"] > d["SEG_OFF_X0"]:
+        errors.append("the two segments of the switch overlap")
+    if d["SEG_W"] < 60:
+        errors.append("a segment of the switch is too narrow for its label")
+    if d["SEG_Y1"] - d["SEG_Y0"] < 24:
+        errors.append("the switch is too small for a finger")
+
+    # the strength row
     if d["MINUS_X1"] - d["MINUS_X0"] < 24 or d["PLUS_X1"] - d["PLUS_X0"] < 24:
         errors.append("the minus/plus buttons are too small for a finger")
-    if d["TRACK_Y0"] < d["STR_BAR_Y0"] or d["TRACK_Y1"] > d["STR_BAR_Y1"]:
-        errors.append("the track leaves the strength bar")
-    if d["MINUS_X0"] < d["STR_BAR_X0"] or d["PLUS_X1"] > d["STR_BAR_X1"]:
-        errors.append("a strength button leaves the bar")
-    if d["MINUS_HIT_X1"] > d["TRACK_HIT_X0"] or d["TRACK_HIT_X1"] > d["PLUS_HIT_X0"]:
-        errors.append("two strength targets overlap")
-    if d["MINUS_HIT_X0"] < d["STR_BAR_X0"] or d["PLUS_HIT_X1"] > 640:
-        errors.append("a strength target leaves the frame")
+    if d["MINUS_HIT_X1"] > d["STR_LBL_X"]:
+        errors.append("the minus target reaches into the strength label")
+    if d["STR_LBL_X"] + d["STR_LBL_W"] > d["PLUS_HIT_X0"]:
+        errors.append("the plus target reaches into the strength label")
+    if d["STR_LBL_W"] < 80:
+        errors.append("the strength label has no room for 强度 100%")
+    if d["MINUS_HIT_X0"] < d["RAIL_X0"] or d["PLUS_HIT_X1"] > d["RAIL_X1"]:
+        errors.append("a strength target leaves the panel")
 
-    # the LOOK switch: a pill of its own, and the pager must not steal
-    # its lower edge
-    if d["TOGGLE_X0"] < d["INNER_X0"] or d["TOGGLE_X1"] > d["INNER_X1"]:
-        errors.append("the LOOK switch leaves the padded area")
-    if d["TOGGLE_HIT_Y0"] < d["NEXT_Y1"] - 2 or d["TOGGLE_HIT_Y1"] > 480:
-        errors.append("the LOOK switch target is out of place")
-    if d["NEXT_HIT_Y1"] > d["TOGGLE_HIT_Y0"]:
-        errors.append("the pager and the LOOK switch fight over the same pixels")
-    if d["TOGGLE_Y1"] - d["TOGGLE_Y0"] < 40:
-        errors.append("the LOOK switch is too small for a finger")
-    # the finger lands up to 30 px above the spot it was aimed at, so the
-    # target has to be much taller than the drawn switch
-    if d["TOGGLE_HIT_Y1"] - d["TOGGLE_HIT_Y0"] < 60:
-        errors.append("the LOOK switch target is too thin for the finger error")
-    if d["CLOSE_X1"] - d["CLOSE_X0"] < 80 or d["CLOSE_Y1"] - d["CLOSE_Y0"] < 32:
-        errors.append("the close button is too small for a finger")
-    if d["STR_BAR_Y1"] - d["STR_BAR_Y0"] < 48:
-        errors.append("the strength bar is too thin for a finger")
+    # the track
+    if d["TRACK_X0"] != d["INNER_X0"] or d["TRACK_X1"] != d["INNER_X1"]:
+        errors.append("the track does not fill the padded area")
+    if d["TRACK_Y1"] > d["BTN_HIT_Y0"]:
+        errors.append("the track reaches into the buttons")
+    seg_w = (d["TRACK_X1"] - d["TRACK_X0"]) / d["TRACK_SEGS"]
+    if seg_w < SLOP_X + 2:
+        errors.append(f"a step of the track is {seg_w:.1f} px, narrower than the "
+                      "finger error")
+
+    # the buttons at the bottom
+    if d["BTN_PREV_X0"] != d["INNER_X0"] or d["BTN_CLOSE_X1"] != d["INNER_X1"]:
+        errors.append("the three buttons do not fill the padded area")
+    if d["BTN_W"] < 56:
+        errors.append(f"a button is {d['BTN_W']} px wide, too narrow for 收起")
+    if d["BTN_GAP"] < 6:
+        errors.append("the buttons need a visible gap between them")
+    if d["BTN_HIT_Y1"] != d["BTN_Y1"]:
+        errors.append("the button target has to reach the bottom of the frame")
+    if d["BTN_HIT_Y0"] < d["TRACK_Y1"]:
+        errors.append("the button target reaches into the track")
+    if d["BTN_HIT_Y0"] > d["BTN_Y0"] - SLOP_Y_BOTTOM:
+        errors.append(f"the button target reaches only {d['BTN_Y0'] - d['BTN_HIT_Y0']} px "
+                      f"above the buttons, the finger loses {SLOP_Y_BOTTOM} px")
+    if d["BTN_Y1"] - d["BTN_Y0"] < 30:
+        errors.append("the buttons are too small for a finger")
 
     if errors:
         print("layout problems:")
@@ -167,16 +207,20 @@ def main() -> int:
 
     print("layout OK")
     print(f"  panel       x {d['RAIL_X0']}..{d['RAIL_X1']} "
-          f"({d['RAIL_X1'] * 100 // 640}% of the frame)")
+          f"({(d['RAIL_X1'] - d['RAIL_X0']) * 100 // FRAME_W}% of the frame), "
+          f"live view {d['RAIL_X0']} px")
+    print(f"  title       {d['TITLE_Y0']}..{d['TITLE_Y1']}, "
+          f"counter at {d['COUNTER_X0']}..{d['COUNTER_X0'] + d['COUNTER_W']}")
+    print(f"  switch      {d['SEG_Y0']}..{d['SEG_Y1']}, "
+          f"{d['SEG_W']} px per segment")
     print(f"  rows        {d['LOOK_ROWS']} visible, {d['ROW_H']} px tall, "
-          f"step {d['ROW_STEP']} px, list {d['LIST_Y0']}.."
-          f"{d['LIST_Y0'] + d['LOOK_ROWS'] * d['ROW_STEP']}")
-    print(f"  pager       {d['PREV_Y0']}..{d['PREV_Y1']} / {d['NEXT_Y0']}..{d['NEXT_Y1']} "
-          f"(gap {d['NEXT_Y0'] - d['PREV_Y1']} px, separator at {d['PAGER_DIV_Y']})")
-    print(f"  toggle      {d['TOGGLE_Y0']}..{d['TOGGLE_Y1']}")
-    print(f"  strength    bar {d['STR_BAR_X0']}..{d['STR_BAR_X1']} "
-          f"x {d['STR_BAR_Y0']}..{d['STR_BAR_Y1']}, track {d['TRACK_X0']}..{d['TRACK_X1']} "
-          f"({d['TRACK_SEGS']} segments of {(d['TRACK_X1'] - d['TRACK_X0']) // d['TRACK_SEGS']} px)")
+          f"step {d['ROW_STEP']} px, list {d['LIST_Y0']}..{list_end}")
+    print(f"  strength    row {d['STR_ROW_Y0']}..{d['STR_ROW_Y1']}, "
+          f"track {d['TRACK_X0']}..{d['TRACK_X1']} ({d['TRACK_SEGS']} steps of "
+          f"{seg_w:.1f} px)")
+    print(f"  buttons     {d['BTN_Y0']}..{d['BTN_Y1']}, "
+          f"target {d['BTN_HIT_Y0']}..{d['BTN_HIT_Y1']} "
+          f"({d['BTN_Y0'] - d['BTN_HIT_Y0']} px above the buttons)")
     pages = (d["LOOK_MAX"] + d["LOOK_ROWS"] - 1) // d["LOOK_ROWS"]
     print(f"  max looks   {d['LOOK_MAX']} ({pages} pages)")
     return 0

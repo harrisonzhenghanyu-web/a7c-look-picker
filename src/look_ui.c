@@ -40,6 +40,8 @@ typedef void *(*create_layer_fn)(void *, const uint32_t *);
 typedef void (*mouse_position_fn)(const void *, unsigned char, short *, short *);
 typedef int (*mouse_state_fn)(const void *, unsigned char, unsigned char);
 typedef void (*font_fn)(void *, uint32_t);
+typedef void (*u32_fn)(void *, uint32_t);
+typedef void (*u32_fn)(void *, uint32_t);
 typedef void *(*key_inst_fn)(void);
 typedef int (*event_status_fn)(void *, int, int, void *);
 
@@ -109,24 +111,30 @@ static int manifest_count;
 
 static struct {
     void *system, *keys, *layer, *ticker, *ticker_layer;
-    void *rail, *rail_edge, *div1, *div2, *div_pager, *close_btn, *row_bg,
-           *row_accent;
-    void *prev_btn, *next_btn, *toggle_btn, *minus_btn, *plus_btn, *str_bar;
+    void *rail, *rail_edge;
+    void *row_box[LOOK_ROWS];
+    void *row_accent[LOOK_ROWS];
+    void *seg_on, *seg_off;
+    void *str_box, *minus_btn, *plus_btn;
     void *segs[TRACK_SEGS];
+    void *prev_btn, *next_btn, *close_btn;
     void *labels[LOOK_ROWS + 10];
     uint32_t layer_id, ticker_layer_id, tid, started, last_tick, ticks;
     uint32_t last_menu, last_touch;
     int attached, running;
     int touch_ready;
+    int has_edge, has_align;
+    int drag_dirty;
     uintptr_t vtable[42];
     struct look_v3 menu;
     char texts[LOOK_ROWS + 10][44];
     ctor_fn widget_ctor, panel_ctor, label_ctor;
     layer_id_fn set_layer;
     position_fn set_position;
-    size_fn panel_size, label_size;
+    size_fn panel_size, label_size, edge_size;
     text_fn set_text;
-    color_fn set_color;
+    color_fn set_color, edge_color;
+    u32_fn set_halign, set_valign;
     bool_fn layer_active, layer_clear, set_animate;
     unary_fn move_last;
     id_fn make_id;
@@ -161,6 +169,14 @@ static int resolve(void) {
     API(mouse_position, "_ZNK2ux6wgtsys12WidgetSystem24getMousePosInFramebufferEhRsS2_");
     API(mouse_state, "_ZNK2ux6wgtsys12WidgetSystem13getMouseStateEhh");
 #undef API
+    /* The box around a control and the alignment of a label are optional:
+     * the panel still works without them, it only looks plainer. */
+    ui.edge_size = (void *)api("_ZN9GEN_Panel11setEdgeSizeEff");
+    ui.edge_color = (void *)api("_ZN9GEN_Panel18setEdgeColorDirectERKN6stella6CColorE");
+    ui.set_halign = (void *)api("_ZN9GEN_Label18setHorizontalAlignEj");
+    ui.set_valign = (void *)api("_ZN9GEN_Label16setVerticalAlignE17WGT_VerticalAlign");
+    ui.has_edge = (ui.edge_size && ui.edge_color) ? 1 : 0;
+    ui.has_align = (ui.set_halign && ui.set_valign) ? 1 : 0;
     event_status = (event_status_fn)api("_ZN10InfraInput14GetEventStatusEiiP16_InfraInputEvent");
     if (!event_status) return -1;
     get_instance_fn = (key_inst_fn)api("_ZN10InfraInput11GetInstanceEv");
@@ -292,50 +308,98 @@ static void place(void *w, int label, int x, int y, int width, int height) {
     (label ? ui.label_size : ui.panel_size)(w, (float)width, (float)height);
 }
 
-static void *make(int label) {
+/* Label alignment ids, the way the camera's own widgets take them. */
+#define ALIGN_LEFT   0x02066025u
+#define ALIGN_CENTER 0x02066026u
+#define ALIGN_RIGHT  0x02066027u
+
+static void *make(int label, unsigned halign) {
     void *p = calloc(1, label ? 0x400u : 0x200u);
     if (!p) return 0;
     (label ? ui.label_ctor : ui.panel_ctor)(p);
     if (label) {
-        static const uint32_t attributes[6] = {0x02076000, 0x0207a00f, 0x0207a000,
-                                               0x02066027, 0x02076002, 0xffffffff};
+        uint32_t attributes[6] = {0x02076000, 0x0207a00f, 0x0207a000,
+                                  halign, 0x02076002, 0xffffffff};
         memcpy((unsigned char *)p + 0x2b4, attributes, sizeof attributes);
         ui.set_font(p, attributes[0]);
         if (!*(void **)((unsigned char *)p + 0x1f4)) return 0;
+        if (ui.has_align) {
+            ui.set_halign(p, halign);
+            ui.set_valign(p, 1u);          /* middle */
+        }
     }
     ui.set_layer(p, &ui.layer_id);
     return p;
 }
 
+/* Draw a control: its fill and the box around it.
+ *
+ * The edge is what makes the target visible. The upstream look picker
+ * frames every button the same way, and the body proved the point: with
+ * no frame the finger lands next to a control far more often than on
+ * it. */
+static void style(void *w, const unsigned char *fill, const unsigned char *edge) {
+    ui.set_color(w, fill);
+    if (!ui.has_edge) return;
+    ui.edge_size(w, (float)BOX_EDGE, (float)BOX_EDGE);
+    ui.edge_color(w, edge);
+}
+
 /* Dark glass palette. The rail is translucent so the scene still reads
- * through it; the accents stay on Sony orange. */
-static const unsigned char C_RAIL[4] = {12, 14, 19, 214};
-static const unsigned char C_RAIL_EDGE[4] = {255, 255, 255, 30};
-static const unsigned char C_BTN[4] = {255, 255, 255, 20};
-static const unsigned char C_BTN_DOWN[4] = {255, 255, 255, 46};
-static const unsigned char C_ROW_SEL[4] = {255, 255, 255, 24};
-static const unsigned char C_ROW_DOWN[4] = {234, 106, 28, 90};
-static const unsigned char C_ACCENT[4] = {234, 106, 28, 255};
-static const unsigned char C_DIV[4] = {255, 255, 255, 34};
-static const unsigned char C_SEG[4] = {234, 106, 28, 255};
-static const unsigned char C_SEG_OFF[4] = {255, 255, 255, 30};
-static const unsigned char C_TOGGLE_ON[4] = {234, 106, 28, 120};
-static const unsigned char C_TOGGLE_OFF[4] = {255, 255, 255, 18};
+ * through it, and every control carries a 1 px edge: the frame shows
+ * where a button ends, so the finger does not land next to it by
+ * accident. The accents stay on Sony orange. */
+static const unsigned char C_RAIL[4]         = {12, 14, 19, 214};
+static const unsigned char C_RAIL_EDGE[4]     = {120, 138, 166, 92};
+static const unsigned char C_BOX[4]           = {24, 30, 42, 200};
+static const unsigned char C_BOX_EDGE[4]      = {96, 112, 140, 150};
+static const unsigned char C_BOX_DIM[4]       = {18, 22, 30, 140};
+static const unsigned char C_BOX_DIM_EDGE[4]  = {70, 82, 102, 90};
+static const unsigned char C_BTN_DOWN[4]      = {234, 106, 28, 235};
+static const unsigned char C_BTN_DOWN_EDGE[4] = {255, 178, 96, 255};
+static const unsigned char C_ROW_IDLE[4]      = {22, 27, 37, 178};
+static const unsigned char C_ROW_EDGE[4]      = {72, 86, 110, 130};
+static const unsigned char C_ROW_PICK[4]      = {40, 56, 84, 236};
+static const unsigned char C_ROW_PICK_EDGE[4] = {234, 106, 28, 255};
+static const unsigned char C_ROW_DOWN[4]      = {234, 106, 28, 235};
+static const unsigned char C_ROW_DOWN_EDGE[4] = {255, 178, 96, 255};
+static const unsigned char C_ACCENT[4]        = {234, 106, 28, 255};
+static const unsigned char C_ACCENT_DIM[4]    = {92, 104, 128, 160};
+static const unsigned char C_SEG_ON[4]        = {234, 106, 28, 235};
+static const unsigned char C_SEG_ON_EDGE[4]   = {255, 178, 96, 255};
+static const unsigned char C_SEG_OFF[4]       = {92, 52, 22, 238};
+static const unsigned char C_SEG_OFF_EDGE[4]  = {234, 106, 28, 200};
+static const unsigned char C_STR[4]           = {22, 27, 37, 190};
+static const unsigned char C_STR_EDGE[4]      = {80, 94, 118, 120};
+static const unsigned char C_TRACK_ON[4]      = {234, 106, 28, 255};
+static const unsigned char C_TRACK_ON_EDGE[4] = {255, 178, 96, 255};
+static const unsigned char C_TRACK_OFF[4]     = {38, 46, 60, 210};
+static const unsigned char C_TRACK_OFF_EDGE[4] = {86, 100, 124, 150};
 
 /* ---------------------------------------------------------------- draw -- */
 
 #define LBL_TITLE   0
-#define LBL_CURRENT 1
-#define LBL_ROW0    2
+#define LBL_COUNTER 1
+#define LBL_SEG_ON  2
+#define LBL_SEG_OFF 3
+#define LBL_ROW0    4
 #define LBL_PREV    (LBL_ROW0 + LOOK_ROWS)
 #define LBL_NEXT    (LBL_PREV + 1)
 #define LBL_CLOSE   (LBL_NEXT + 1)
 #define LBL_STR     (LBL_CLOSE + 1)
-#define LBL_VALUE   (LBL_STR + 1)
-#define LBL_MINUS   (LBL_VALUE + 1)
+#define LBL_MINUS   (LBL_STR + 1)
 #define LBL_PLUS    (LBL_MINUS + 1)
-#define LBL_TOGGLE  (LBL_PLUS + 1)
-#define LBL_COUNT   (LBL_TOGGLE + 1)
+#define LBL_COUNT   (LBL_PLUS + 1)
+
+/* Where the text of a label sits in its own box. */
+static unsigned label_align(int index) {
+    if (index == LBL_COUNTER) return ALIGN_RIGHT;
+    if (index == LBL_SEG_ON || index == LBL_SEG_OFF ||
+        index == LBL_STR || index == LBL_MINUS || index == LBL_PLUS ||
+        index == LBL_PREV || index == LBL_NEXT || index == LBL_CLOSE)
+        return ALIGN_CENTER;
+    return ALIGN_LEFT;
+}
 
 static const char *name_of(int index) {
     if (index < 0 || index >= manifest_count) return "";
@@ -355,136 +419,141 @@ static void draw(void) {
     const struct look_v3 *m = &ui.menu;
     int top = look_v3_page_top(m);
     int strength = look_v3_strength(m);
+    int current = m->sel > 0 ? m->sel : m->last;
+    int multi = look_v3_page_count(m) > 1;
 
-    /* rail */
+    /* the panel */
     place(ui.rail, 0, RAIL_X0, 0, RAIL_X1 - RAIL_X0, 480);
     ui.set_color(ui.rail, C_RAIL);
     place(ui.rail_edge, 0, EDGE_X, 0, 1, 480);
     ui.set_color(ui.rail_edge, C_RAIL_EDGE);
-    place(ui.div1, 0, INNER_X0, DIV1_Y, INNER_X1 - INNER_X0, 1);
-    ui.set_color(ui.div1, C_DIV);
-    place(ui.div2, 0, INNER_X0, DIV2_Y, INNER_X1 - INNER_X0, 1);
-    ui.set_color(ui.div2, C_DIV);
 
-    /* header */
+    /* title row: the name on the left, the position on the right, the
+     * way the camera's own menu shows it */
     snprintf(ui.texts[LBL_TITLE], sizeof ui.texts[LBL_TITLE], "LOOK 滤镜");
     place(ui.labels[LBL_TITLE], 1, INNER_X0, TITLE_Y0, TITLE_W, 26);
     ui.set_text(ui.labels[LBL_TITLE], ui.texts[LBL_TITLE]);
 
-    place(ui.close_btn, 0, CLOSE_X0, CLOSE_Y0, CLOSE_X1 - CLOSE_X0, CLOSE_Y1 - CLOSE_Y0);
-    ui.set_color(ui.close_btn, m->zone == LZ_CLOSE ? C_BTN_DOWN : C_BTN);
-    place(ui.labels[LBL_CLOSE], 1, CLOSE_TEXT_X, CLOSE_Y0 + 2, CLOSE_TEXT_W, 24);
-    ui.set_text(ui.labels[LBL_CLOSE], "收起");
+    if (current > 0)
+        snprintf(ui.texts[LBL_COUNTER], sizeof ui.texts[LBL_COUNTER], "%d/%d",
+                 current, manifest_count);
+    else
+        snprintf(ui.texts[LBL_COUNTER], sizeof ui.texts[LBL_COUNTER], "--/%d",
+                 manifest_count);
+    place(ui.labels[LBL_COUNTER], 1, COUNTER_X0, TITLE_Y0, COUNTER_W, 26);
+    ui.set_text(ui.labels[LBL_COUNTER], ui.texts[LBL_COUNTER]);
 
-    /* current selection */
-    if (manifest_count <= 0) {
-        snprintf(ui.texts[LBL_CURRENT], sizeof ui.texts[LBL_CURRENT], "无滤镜包");
-    } else if (m->sel > 0) {
-        snprintf(ui.texts[LBL_CURRENT], sizeof ui.texts[LBL_CURRENT], "%02d · %s",
-                 m->sel, short_name_of(m->sel - 1));
-    } else if (m->last > 0) {
-        snprintf(ui.texts[LBL_CURRENT], sizeof ui.texts[LBL_CURRENT], "%02d · %s",
-                 m->last, short_name_of(m->last - 1));
-    } else {
-        snprintf(ui.texts[LBL_CURRENT], sizeof ui.texts[LBL_CURRENT], "LOOK 已关闭");
-    }
-    place(ui.labels[LBL_CURRENT], 1, INNER_X0, CUR_Y0, INNER_X1 - INNER_X0, 26);
-    ui.set_text(ui.labels[LBL_CURRENT], ui.texts[LBL_CURRENT]);
+    /* the two-way switch under the title, where the native menu has its
+     * tabs: 开 turns the look on, 关 turns it off and keeps the pick */
+    int press_on  = (m->zone == LZ_TOGGLE && m->zone_row == 0);
+    int press_off = (m->zone == LZ_TOGGLE && m->zone_row == 1);
+    int on_active  = (m->sel > 0) || press_on;
+    int off_active = (m->sel == 0) || press_off;
+    place(ui.seg_on, 0, SEG_ON_X0, SEG_Y0, SEG_ON_X1 - SEG_ON_X0, SEG_Y1 - SEG_Y0);
+    style(ui.seg_on, on_active ? C_SEG_ON : C_BOX,
+          on_active ? C_SEG_ON_EDGE : C_BOX_EDGE);
+    place(ui.seg_off, 0, SEG_OFF_X0, SEG_Y0, SEG_OFF_X1 - SEG_OFF_X0, SEG_Y1 - SEG_Y0);
+    style(ui.seg_off, off_active ? C_SEG_OFF : C_BOX,
+          off_active ? C_SEG_OFF_EDGE : C_BOX_EDGE);
+    place(ui.labels[LBL_SEG_ON], 1, SEG_ON_X0, SEG_Y0,
+          SEG_ON_X1 - SEG_ON_X0, SEG_Y1 - SEG_Y0);
+    ui.set_text(ui.labels[LBL_SEG_ON], "LOOK 开");
+    place(ui.labels[LBL_SEG_OFF], 1, SEG_OFF_X0, SEG_Y0,
+          SEG_OFF_X1 - SEG_OFF_X0, SEG_Y1 - SEG_Y0);
+    ui.set_text(ui.labels[LBL_SEG_OFF], "LOOK 关");
 
-    /* list: one background and one accent follow the selection */
-    int selected_index = (m->sel > 0 ? m->sel : m->last);
-    int sel_row = -1;
-    if (selected_index > 0) {
-        int index = selected_index - 1;
-        if (index >= top && index < top + LOOK_ROWS) sel_row = index - top;
-    }
+    /* the list: numbered, like the camera's own menu, every row in its
+     * own box so the finger sees where one look ends and the next
+     * begins */
     for (int row = 0; row < LOOK_ROWS; row++) {
         int index = top + row;
+        int y = LIST_Y0 + row * ROW_STEP;
+        int picked = (current > 0 && current - 1 == index);
+        int down = (m->zone == LZ_ROW && m->zone_row == row);
+        place(ui.row_box[row], 0, ROW_X0, y, ROW_X1 - ROW_X0, ROW_H);
+        style(ui.row_box[row],
+              down ? C_ROW_DOWN : (picked ? C_ROW_PICK : C_ROW_IDLE),
+              down ? C_ROW_DOWN_EDGE : (picked ? C_ROW_PICK_EDGE : C_ROW_EDGE));
+        place(ui.row_accent[row], 0, ROW_X0 + 1, y + 1, ACCENT_W, ROW_H - 2);
+        ui.set_color(ui.row_accent[row], (picked || down) ? C_ACCENT : C_ACCENT_DIM);
+
+        char line[48];
         if (index >= manifest_count) {
             ui.texts[LBL_ROW0 + row][0] = 0;
-            place(ui.labels[LBL_ROW0 + row], 1, ROW_TEXT_X,
-                  LIST_Y0 + row * ROW_STEP + ROW_TEXT_DY, 210, 24);
-            ui.set_text(ui.labels[LBL_ROW0 + row], ui.texts[LBL_ROW0 + row]);
-            continue;
+        } else {
+            snprintf(line, sizeof line, "%d %s", index + 1, short_name_of(index));
+            manifest_utf8_clip(ui.texts[LBL_ROW0 + row],
+                               sizeof ui.texts[LBL_ROW0 + row], line, 36);
         }
-        manifest_utf8_clip(ui.texts[LBL_ROW0 + row],
-                           sizeof ui.texts[LBL_ROW0 + row],
-                           short_name_of(index), 36);
-        place(ui.labels[LBL_ROW0 + row], 1, ROW_TEXT_X,
-                LIST_Y0 + row * ROW_STEP + ROW_TEXT_DY, 210, 24);
+        place(ui.labels[LBL_ROW0 + row], 1, ROW_TEXT_X, y + ROW_TEXT_DY,
+              ROW_TEXT_W, 24);
         ui.set_text(ui.labels[LBL_ROW0 + row], ui.texts[LBL_ROW0 + row]);
     }
-    if (sel_row >= 0) {
-        int y = LIST_Y0 + sel_row * ROW_STEP;
-        int down = (m->zone == LZ_ROW && m->zone_row == sel_row);
-        place(ui.row_bg, 0, ROW_X0, y, ROW_X1 - ROW_X0, ROW_H);
-        ui.set_color(ui.row_bg, down ? C_ROW_DOWN : C_ROW_SEL);
-        place(ui.row_accent, 0, ROW_X0, y, ACCENT_W, ROW_H);
-        ui.set_color(ui.row_accent, C_ACCENT);
-    } else {
-        place(ui.row_bg, 0, 0, 0, 0, 0);
-        place(ui.row_accent, 0, 0, 0, 0, 0);
-    }
 
-    /* paging: a package that fits on one page has no pager at all, so the
-     * buttons cannot look live while doing nothing. */
-    if (look_v3_page_count(m) <= 1) {
-        place(ui.prev_btn, 0, 0, 0, 0, 0);
-        place(ui.next_btn, 0, 0, 0, 0, 0);
-        place(ui.div_pager, 0, 0, 0, 0, 0);
-        ui.set_text(ui.labels[LBL_PREV], "");
-        ui.set_text(ui.labels[LBL_NEXT], "");
-    } else {
-        place(ui.prev_btn, 0, RAIL_X0, PREV_Y0, RAIL_X1 - RAIL_X0, PREV_Y1 - PREV_Y0);
-        ui.set_color(ui.prev_btn, m->zone == LZ_PREV ? C_BTN_DOWN : C_BTN);
-        place(ui.labels[LBL_PREV], 1, INNER_X0, PREV_Y0 + 2, 120, 24);
-        ui.set_text(ui.labels[LBL_PREV], "上一页");
-        place(ui.next_btn, 0, RAIL_X0, NEXT_Y0, RAIL_X1 - RAIL_X0, NEXT_Y1 - NEXT_Y0);
-        ui.set_color(ui.next_btn, m->zone == LZ_NEXT ? C_BTN_DOWN : C_BTN);
-        place(ui.div_pager, 0, INNER_X0, PAGER_DIV_Y, INNER_X1 - INNER_X0, 1);
-        ui.set_color(ui.div_pager, C_DIV);
-        place(ui.labels[LBL_NEXT], 1, INNER_X0, NEXT_Y0 + 2, 120, 24);
-        ui.set_text(ui.labels[LBL_NEXT], "下一页");
-    }
-
-    /* Strength: a floating bar over the live view, outside the panel, so
-     * the rows can grow and the finger always lands on a big target. */
-    place(ui.str_bar, 0, STR_BAR_X0, STR_BAR_Y0, STR_BAR_X1 - STR_BAR_X0,
-          STR_BAR_Y1 - STR_BAR_Y0);
-    ui.set_color(ui.str_bar, C_RAIL);
-
-    place(ui.labels[LBL_STR], 1, STR_LBL_X, STR_BAR_Y0 + 14, 40, 24);
-    ui.set_text(ui.labels[LBL_STR], "强度");
-    snprintf(ui.texts[LBL_VALUE], sizeof ui.texts[LBL_VALUE], "%d%%", strength * 10);
-    place(ui.labels[LBL_VALUE], 1, STR_VAL_X, STR_BAR_Y0 + 14, 40, 24);
-    ui.set_text(ui.labels[LBL_VALUE], ui.texts[LBL_VALUE]);
-
-    place(ui.minus_btn, 0, MINUS_X0, TRACK_Y0, MINUS_X1 - MINUS_X0,
-          TRACK_Y1 - TRACK_Y0);
-    ui.set_color(ui.minus_btn, m->zone == LZ_MINUS ? C_BTN_DOWN : C_BTN);
-    place(ui.labels[LBL_MINUS], 1, MINUS_X0 + 4, TRACK_Y0 + 4, 20, 24);
+    /* strength: "-" / "强度 N%" / "+", and the full width track under it */
+    place(ui.minus_btn, 0, MINUS_X0, STR_ROW_Y0, MINUS_X1 - MINUS_X0,
+          STR_ROW_Y1 - STR_ROW_Y0);
+    style(ui.minus_btn, m->zone == LZ_MINUS ? C_BTN_DOWN : C_BOX,
+          m->zone == LZ_MINUS ? C_BTN_DOWN_EDGE : C_BOX_EDGE);
+    place(ui.labels[LBL_MINUS], 1, MINUS_X0, STR_ROW_Y0,
+          MINUS_X1 - MINUS_X0, STR_ROW_Y1 - STR_ROW_Y0);
     ui.set_text(ui.labels[LBL_MINUS], "-");
-    place(ui.plus_btn, 0, PLUS_X0, TRACK_Y0, PLUS_X1 - PLUS_X0, TRACK_Y1 - TRACK_Y0);
-    ui.set_color(ui.plus_btn, m->zone == LZ_PLUS ? C_BTN_DOWN : C_BTN);
-    place(ui.labels[LBL_PLUS], 1, PLUS_X0 + 4, TRACK_Y0 + 4, 20, 24);
+
+    snprintf(ui.texts[LBL_STR], sizeof ui.texts[LBL_STR], "强度 %d%%",
+             strength * 10);
+    place(ui.str_box, 0, STR_LBL_X, STR_ROW_Y0, STR_LBL_W, STR_ROW_Y1 - STR_ROW_Y0);
+    style(ui.str_box, C_STR, C_STR_EDGE);
+    place(ui.labels[LBL_STR], 1, STR_LBL_X, STR_ROW_Y0, STR_LBL_W,
+          STR_ROW_Y1 - STR_ROW_Y0);
+    ui.set_text(ui.labels[LBL_STR], ui.texts[LBL_STR]);
+
+    place(ui.plus_btn, 0, PLUS_X0, STR_ROW_Y0, PLUS_X1 - PLUS_X0,
+          STR_ROW_Y1 - STR_ROW_Y0);
+    style(ui.plus_btn, m->zone == LZ_PLUS ? C_BTN_DOWN : C_BOX,
+          m->zone == LZ_PLUS ? C_BTN_DOWN_EDGE : C_BOX_EDGE);
+    place(ui.labels[LBL_PLUS], 1, PLUS_X0, STR_ROW_Y0, PLUS_X1 - PLUS_X0,
+          STR_ROW_Y1 - STR_ROW_Y0);
     ui.set_text(ui.labels[LBL_PLUS], "+");
 
-    int seg_w = (TRACK_X1 - TRACK_X0) / TRACK_SEGS;
+    /* the track: ten little boxes, so the steps of the finger are visible */
+    int span = TRACK_X1 - TRACK_X0;
     for (int i = 0; i < TRACK_SEGS; i++) {
-        int x = TRACK_X0 + i * seg_w;
-        place(ui.segs[i], 0, x, TRACK_Y0 + (TRACK_Y1 - TRACK_Y0 - SEG_H) / 2,
-              seg_w - 2, SEG_H);
-        ui.set_color(ui.segs[i], (i + 1) <= strength ? C_SEG : C_SEG_OFF);
+        int x0 = TRACK_X0 + (i * span) / TRACK_SEGS;
+        int x1 = TRACK_X0 + ((i + 1) * span) / TRACK_SEGS;
+        int lit = (i + 1) <= strength;
+        place(ui.segs[i], 0, x0 + 1, TRACK_Y0 + 2, x1 - x0 - 2, SEG_H);
+        style(ui.segs[i], lit ? C_TRACK_ON : C_TRACK_OFF,
+              lit ? C_TRACK_ON_EDGE : C_TRACK_OFF_EDGE);
     }
 
-    /* the single LOOK switch: off keeps the current pick so it can come back */
-    place(ui.toggle_btn, 0, TOGGLE_X0, TOGGLE_Y0, TOGGLE_X1 - TOGGLE_X0,
-          TOGGLE_Y1 - TOGGLE_Y0);
-    ui.set_color(ui.toggle_btn, m->sel > 0 ? C_TOGGLE_ON :
-                                    (m->zone == LZ_TOGGLE ? C_BTN_DOWN : C_TOGGLE_OFF));
-    place(ui.labels[LBL_TOGGLE], 1, TOGGLE_X0 + 12, TOGGLE_Y0 + 20, 200, 24);
-    ui.set_text(ui.labels[LBL_TOGGLE], m->sel > 0 ? "LOOK 开" : "LOOK 关");
+    /* the three buttons at the bottom */
+    place(ui.prev_btn, 0, BTN_PREV_X0, BTN_Y0, BTN_PREV_X1 - BTN_PREV_X0,
+          BTN_Y1 - BTN_Y0);
+    style(ui.prev_btn,
+          !multi ? C_BOX_DIM : (m->zone == LZ_PREV ? C_BTN_DOWN : C_BOX),
+          !multi ? C_BOX_DIM_EDGE :
+                  (m->zone == LZ_PREV ? C_BTN_DOWN_EDGE : C_BOX_EDGE));
+    place(ui.labels[LBL_PREV], 1, BTN_PREV_X0, BTN_Y0,
+          BTN_PREV_X1 - BTN_PREV_X0, BTN_Y1 - BTN_Y0);
+    ui.set_text(ui.labels[LBL_PREV], "上页");
 
+    place(ui.next_btn, 0, BTN_NEXT_X0, BTN_Y0, BTN_NEXT_X1 - BTN_NEXT_X0,
+          BTN_Y1 - BTN_Y0);
+    style(ui.next_btn,
+          !multi ? C_BOX_DIM : (m->zone == LZ_NEXT ? C_BTN_DOWN : C_BOX),
+          !multi ? C_BOX_DIM_EDGE :
+                  (m->zone == LZ_NEXT ? C_BTN_DOWN_EDGE : C_BOX_EDGE));
+    place(ui.labels[LBL_NEXT], 1, BTN_NEXT_X0, BTN_Y0,
+          BTN_NEXT_X1 - BTN_NEXT_X0, BTN_Y1 - BTN_Y0);
+    ui.set_text(ui.labels[LBL_NEXT], "下页");
+
+    place(ui.close_btn, 0, BTN_CLOSE_X0, BTN_Y0, BTN_CLOSE_X1 - BTN_CLOSE_X0,
+          BTN_Y1 - BTN_Y0);
+    style(ui.close_btn, m->zone == LZ_CLOSE ? C_BTN_DOWN : C_BOX,
+          m->zone == LZ_CLOSE ? C_BTN_DOWN_EDGE : C_BOX_EDGE);
+    place(ui.labels[LBL_CLOSE], 1, BTN_CLOSE_X0, BTN_Y0,
+          BTN_CLOSE_X1 - BTN_CLOSE_X0, BTN_Y1 - BTN_Y0);
+    ui.set_text(ui.labels[LBL_CLOSE], "收起");
 }
 
 /* --------------------------------------------------------------- trace -- */
@@ -562,31 +631,33 @@ int a7c_look_attach_v1(void *system, unsigned tid) {
     ui.layer_active(ui.layer, 0);
     ui.layer_clear(ui.layer, 1);
 
-    ui.rail = make(0);
-    ui.rail_edge = make(0);
-    ui.div1 = make(0);
-    ui.div2 = make(0);
-    ui.close_btn = make(0);
-    ui.row_bg = make(0);
-    ui.row_accent = make(0);
-    ui.prev_btn = make(0);
-    ui.next_btn = make(0);
-    /* after the two pager buttons: the separator has to sit on top of them */
-    ui.div_pager = make(0);
-    ui.toggle_btn = make(0);
-    ui.minus_btn = make(0);
-    ui.plus_btn = make(0);
-    ui.str_bar = make(0);
-    if (!ui.rail || !ui.rail_edge || !ui.div1 || !ui.div2 || !ui.div_pager ||
-        !ui.close_btn ||
-        !ui.row_bg || !ui.row_accent || !ui.prev_btn || !ui.next_btn ||
-        !ui.toggle_btn || !ui.minus_btn || !ui.plus_btn || !ui.str_bar) return -5;
-    for (int i = 0; i < TRACK_SEGS; i++) {
-        ui.segs[i] = make(0);
-        if (!ui.segs[i]) return -5;
+    /* The order of the creations is the order of the layers: the rail
+     * first, then the boxes, then the accents on top of their row, then
+     * the labels on top of everything. */
+    ui.rail = make(0, 0);
+    ui.rail_edge = make(0, 0);
+    for (int i = 0; i < LOOK_ROWS; i++) {
+        ui.row_box[i] = make(0, 0);
+        ui.row_accent[i] = make(0, 0);
     }
+    ui.seg_on = make(0, 0);
+    ui.seg_off = make(0, 0);
+    ui.str_box = make(0, 0);
+    ui.minus_btn = make(0, 0);
+    ui.plus_btn = make(0, 0);
+    for (int i = 0; i < TRACK_SEGS; i++) ui.segs[i] = make(0, 0);
+    ui.prev_btn = make(0, 0);
+    ui.next_btn = make(0, 0);
+    ui.close_btn = make(0, 0);
+    if (!ui.rail || !ui.rail_edge || !ui.seg_on || !ui.seg_off ||
+        !ui.str_box || !ui.minus_btn || !ui.plus_btn ||
+        !ui.prev_btn || !ui.next_btn || !ui.close_btn) return -5;
+    for (int i = 0; i < LOOK_ROWS; i++)
+        if (!ui.row_box[i] || !ui.row_accent[i]) return -5;
+    for (int i = 0; i < TRACK_SEGS; i++)
+        if (!ui.segs[i]) return -5;
     for (int i = 0; i < LBL_COUNT; i++) {
-        ui.labels[i] = make(1);
+        ui.labels[i] = make(1, label_align(i));
         if (!ui.labels[i]) return -5;
     }
 
@@ -662,6 +733,12 @@ static void tick(void *self) {
                 a7c_look_dbg_v1[rc ? 7 : 6]++;
             }
             if (change & LOOK_STRENGTH) save_strength();
+            /* A drag does not change the value on the release, so the
+             * file is written when the finger leaves the track. */
+            if (state == TOUCH_UP && zone == LZ_TRACK && ui.drag_dirty) {
+                save_strength();
+                ui.drag_dirty = 0;
+            }
             if (change & LOOK_REDRAW) draw();
             if (change & LOOK_CLOSED) show(0);
         }
@@ -669,6 +746,7 @@ static void tick(void *self) {
         unsigned change = look_v3_drag(&ui.menu, (int)x);
         if (change & LOOK_STRENGTH) {
             apply_look(ui.menu.sel, look_v3_strength(&ui.menu));
+            ui.drag_dirty = 1;
             draw();
         }
     }

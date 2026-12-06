@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+"""Replay a recorded touch trace against the panel geometry, and check the
+finger error envelope of every control.
+
+The body tells us where the finger *touches*, not where it was aimed at, and
+the error grows towards the screen edges. Every geometry change therefore has
+to be checked against the real presses instead of against a drawing.
+
+Two checks:
+
+  1. The recorded trace (backup/touch-log-latest.txt) is replayed against
+     the geometry in src/look_menu.h. The panel sits on the right now, so
+     every press of the old session - all of them were made on the left,
+     where the panel used to be, or on the strength bar that used to float
+     over the live view - has to land on the live view and change nothing.
+     A press that still reaches a control is a mis-touch waiting to happen.
+
+  2. The error envelope of every control is checked: the finger lands up to
+     15 px next to the spot it was aimed at, and at the bottom of the screen
+     up to 26 px above it. Every aim has to survive that.
+
+    python tools/replay_touch.py                    # the shipped geometry
+    python tools/replay_touch.py --header build/cand.h
+
+The hit rules are the ones in src/look_menu.c (look_v3_touch). Only the
+press half matters for the geometry: the release half acts on the zone the
+press found, and the zone of a press is a pure function of (x, y).
+"""
+from __future__ import annotations
+
+import argparse
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+ZONE_CODE = {"NONE": 0, "ROW": 1, "PREV": 2, "NEXT": 3, "TRACK": 4,
+             "MINUS": 5, "PLUS": 6, "TOGGLE": 7, "CLOSE": 8}
+CODE_NAME = {v: k for k, v in ZONE_CODE.items()}
+
+# The finger error measured on the body: next to a button the contact lands
+# up to 15 px past its edge, and at the bottom edge of the screen up to 26 px
+# above the spot it was aimed at.
+SLOP_X = 15
+SLOP_Y_BOTTOM = 26
+
+
+def read_defines(path: Path) -> dict:
+    """Object-like #defines, with the derived ones resolved (same as the
+    mock renderer does, so both tools see one geometry)."""
+    raw = {}
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = line.split("/*")[0].split("//")[0]
+        m = re.match(r"\s*#define\s+(\w+)\s+(.+?)\s*$", line)
+        if not m:
+            continue
+        name, expr = m.group(1), m.group(2)
+        if not re.fullmatch(r"[\s0-9a-zA-Z_+\-*/()]+", expr):
+            continue
+        raw[name] = expr
+    env: dict = {}
+    pending = dict(raw)
+    for _ in range(32):
+        if not pending:
+            break
+        progressed = False
+        for name in list(pending):
+            try:
+                env[name] = int(eval(pending[name], {"__builtins__": {}}, env))
+            except Exception:
+                continue
+            del pending[name]
+            progressed = True
+        if not progressed:
+            break
+    if pending:
+        raise SystemExit("unresolved macros: %s" % sorted(pending))
+    return env
+
+
+def read_presses(trace: Path) -> list:
+    """Pair the DOWN events with their UP event and take the zone the press
+    found (z0= on the UP line)."""
+    lines = trace.read_text(encoding="utf-8", errors="replace").splitlines()
+    presses = []
+    pending = None
+    for line in lines:
+        if " z0=" not in line:
+            continue
+        d = dict(kv.split("=", 1) for kv in line.split() if "=" in kv)
+        try:
+            state = int(d["s"])
+            x = int(d["x"])
+            y = int(d["y"])
+            z0 = int(d["z0"])
+        except (KeyError, ValueError):
+            continue
+        if state == 5 and x < 32767 and y < 32767:
+            pending = (x, y)
+        elif state == 6 and pending is not None:
+            presses.append((pending[0], pending[1], z0))
+            pending = None
+    return presses
+
+
+def hit(g: dict, x: int, y: int) -> str:
+    """The press half of look_v3_touch (src/look_menu.c)."""
+    if not (g["RAIL_X0"] <= x < g["RAIL_X1"]):
+        return "NONE"
+    if g["BTN_HIT_Y0"] <= y < g["BTN_HIT_Y1"]:
+        if g["BTN_PREV_X0"] <= x < g["BTN_PREV_X1"]:
+            return "PREV"
+        if g["BTN_NEXT_X0"] <= x < g["BTN_NEXT_X1"]:
+            return "NEXT"
+        if g["BTN_CLOSE_X0"] <= x < g["BTN_CLOSE_X1"]:
+            return "CLOSE"
+        return "NONE"
+    if g["TRACK_Y0"] <= y < g["TRACK_Y1"]:
+        return "TRACK"
+    if g["STR_ROW_Y0"] <= y < g["STR_ROW_Y1"]:
+        if g["MINUS_HIT_X0"] <= x < g["MINUS_HIT_X1"]:
+            return "MINUS"
+        if g["PLUS_HIT_X0"] <= x < g["PLUS_HIT_X1"]:
+            return "PLUS"
+        return "NONE"
+    if g["SEG_Y0"] <= y < g["SEG_Y1"]:
+        return "TOGGLE"
+    if g["LIST_Y0"] <= y < g["LIST_Y0"] + g["LOOK_ROWS"] * g["ROW_STEP"]:
+        return "ROW"
+    return "NONE"
+
+
+def envelope_checks(g: dict) -> list:
+    """Every aim of every control, with the finger error on top.
+
+    Returns a list of (what, x, y, expected zone).
+    """
+    out = []
+    # the rows: the band is 44 px and the contact lands anywhere in it
+    for row in range(g["LOOK_ROWS"]):
+        y = g["LIST_Y0"] + row * g["ROW_STEP"]
+        for dy in (0, g["ROW_STEP"] - 1):
+            for dx in (-SLOP_X, 0, SLOP_X):
+                out.append(("row %d" % row, g["ROW_TEXT_X"] + dx, y + dy, "ROW"))
+    # the two-way switch: 15 px next to the aim stays on the switch
+    for dx in (-SLOP_X, 0, SLOP_X):
+        out.append(("LOOK 开", g["SEG_ON_X0"] + 20 + dx, g["SEG_Y0"] + 8, "TOGGLE"))
+        out.append(("LOOK 关", g["SEG_OFF_X0"] + 20 + dx, g["SEG_Y0"] + 8, "TOGGLE"))
+    # the strength buttons: the slack is on the side that faces the panel
+    out.append(("minus", g["MINUS_X0"] + 8, g["STR_ROW_Y0"] + 6, "MINUS"))
+    out.append(("minus", g["MINUS_X1"] + SLOP_X - 1, g["STR_ROW_Y0"] + 6, "MINUS"))
+    out.append(("plus", g["PLUS_X0"] - SLOP_X + 1, g["STR_ROW_Y0"] + 6, "PLUS"))
+    out.append(("plus", g["PLUS_X1"] - 8, g["STR_ROW_Y0"] + 6, "PLUS"))
+    # the track: the aim can be anywhere on it
+    for frac in (0.02, 0.5, 0.98):
+        x = g["TRACK_X0"] + int((g["TRACK_X1"] - g["TRACK_X0"]) * frac)
+        out.append(("track", x, g["TRACK_Y0"] + 4, "TRACK"))
+    # the three buttons at the bottom: at the bottom edge of the screen the
+    # contact lands up to 26 px above the aim
+    for x0, x1, what in ((g["BTN_PREV_X0"], g["BTN_PREV_X1"], "上页"),
+                         (g["BTN_NEXT_X0"], g["BTN_NEXT_X1"], "下页"),
+                         (g["BTN_CLOSE_X0"], g["BTN_CLOSE_X1"], "收起")):
+        mid = (x0 + x1) // 2
+        out.append((what, mid, g["BTN_Y0"] + 8, {"上页": "PREV", "下页": "NEXT",
+                                                 "收起": "CLOSE"}[what]))
+        out.append((what, mid, g["BTN_Y0"] - SLOP_Y_BOTTOM,
+                    {"上页": "PREV", "下页": "NEXT", "收起": "CLOSE"}[what]))
+        for dx in (-SLOP_X, SLOP_X):
+            out.append((what, mid + dx, g["BTN_Y0"] + 8,
+                        {"上页": "PREV", "下页": "NEXT", "收起": "CLOSE"}[what]))
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--header", default=str(ROOT / "src" / "look_menu.h"),
+                    help="geometry header to test (default: src/look_menu.h)")
+    ap.add_argument("--trace", default=str(ROOT / "backup" / "touch-log-latest.txt"),
+                    help="recorded touch trace")
+    ap.add_argument("--show", type=int, default=40,
+                    help="how many mismatching presses to print")
+    args = ap.parse_args()
+
+    g = read_defines(Path(args.header))
+    presses = read_presses(Path(args.trace))
+    if not presses:
+        raise SystemExit("no presses in the trace")
+
+    print("geometry : %s" % args.header)
+    print("trace    : %s (%d presses)" % (args.trace, len(presses)))
+    print("panel    : x %d..%d  (%d px, %d%% of the 640 px frame)"
+          % (g["RAIL_X0"], g["RAIL_X1"], g["RAIL_X1"] - g["RAIL_X0"],
+             100 * (g["RAIL_X1"] - g["RAIL_X0"]) // 640))
+    print("rows     : %d per page, step %d, height %d, list %d..%d"
+          % (g["LOOK_ROWS"], g["ROW_STEP"], g["ROW_H"], g["LIST_Y0"],
+             g["LIST_Y0"] + g["LOOK_ROWS"] * g["ROW_STEP"]))
+
+    # 1. the recorded presses
+    #
+    # The panel used to stand on the left (x 0..244) and the strength bar
+    # floated over the live view at the bottom right. The panel now stands
+    # on the right, so:
+    #
+    #   * every press of the old list is on the live view now and has to
+    #     change nothing - that is the whole point of moving the panel;
+    #   * the presses of the old floating strength bar now land on the
+    #     buttons of the new bottom row. They are reported, because the
+    #     place the finger learned is not the place the finger has to go
+    #     any more.
+    old_panel_x = 244
+    moved = []
+    leaked = []
+    for x, y, z0 in presses:
+        got = hit(g, x, y)
+        if got == "NONE":
+            continue
+        if x < old_panel_x:
+            leaked.append((x, y, CODE_NAME.get(z0, "?"), got))
+        else:
+            moved.append((x, y, CODE_NAME.get(z0, "?"), got))
+    print("presses of the old panel that reach a control now: %d" % len(leaked))
+    for x, y, want, got in leaked[:args.show]:
+        print("    (%3d,%3d)  was %-6s -> now %-6s" % (x, y, want, got))
+    print("presses of the old floating strength bar: %d (they reach the "
+          "bottom row of the new panel)" % len(moved))
+    for x, y, want, got in moved[:8]:
+        print("    (%3d,%3d)  was %-6s -> now %-6s" % (x, y, want, got))
+
+    # 2. the error envelope of every control
+    bad = []
+    for what, x, y, want in envelope_checks(g):
+        got = hit(g, x, y)
+        if got != want:
+            bad.append((what, x, y, want, got))
+    print("envelope : %d aims, %d lost" % (len(envelope_checks(g)), len(bad)))
+    for what, x, y, want, got in bad[:args.show]:
+        print("    %-8s (%3d,%3d)  wanted %-6s -> got %s" % (what, x, y, want, got))
+    if len(bad) > args.show:
+        print("    ... %d more" % (len(bad) - args.show))
+
+    if leaked or bad:
+        return 1
+    print("OK: every press of the old panel stays on the live view, "
+          "every aim lands on its control")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

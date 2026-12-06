@@ -71,8 +71,11 @@ int look_v3_strength(const struct look_v3 *m) {
 int look_v3_row_at(int top, int count, int x, int y) {
     if (x < RAIL_X0 || x >= RAIL_X1) return -1;
     if (y < LIST_Y0 || y >= LIST_Y0 + LOOK_ROWS * ROW_STEP) return -1;
+    /* The band of a row is the whole 44 px step, not just the 40 px of
+     * the drawn box: the 4 px between two boxes belongs to the list as
+     * well. A dead strip there would swallow a press and make the finger
+     * land on the row below it the second time round. */
     int row = (y - LIST_Y0) / ROW_STEP;
-    if ((y - LIST_Y0) % ROW_STEP >= ROW_H) return -1;
     int index = top + row;
     if (index < 0 || index >= count) return -1;
     return row;
@@ -152,10 +155,14 @@ unsigned look_v3_touch(struct look_v3 *m, int down, int x, int y) {
         case LZ_CLOSE:
             return look_v3_close(m);
         case LZ_TOGGLE:
-            if (m->sel) {
-                m->sel = 0;           /* switch the look off, keep the pick */
-            } else if (m->last) {
+            /* The switch has two segments, the way the camera's own menu
+             * puts its tabs there: 开 turns the look on, 关 turns it off
+             * but keeps the pick. */
+            if (row == 0) {
+                if (!m->last) return LOOK_REDRAW;
                 m->sel = m->last;      /* bring it back */
+            } else {
+                m->sel = 0;           /* switch the look off, keep the pick */
             }
             return LOOK_APPLIED | LOOK_REDRAW;
         case LZ_PREV:
@@ -195,37 +202,50 @@ unsigned look_v3_touch(struct look_v3 *m, int down, int x, int y) {
     m->zone = LZ_NONE;
     m->zone_row = -1;
 
-    /* Two separate hit areas: the panel on the left and the floating
-     * strength bar over the live view. A touch anywhere else belongs to
-     * the live view and must not reach a control: with a y-only test the
-     * tap-to-focus gesture used to flip the LOOK switch. */
-    if (x >= RAIL_X0 && x < RAIL_X1) {
-        if (y >= CLOSE_HIT_Y0 && y < CLOSE_HIT_Y1 &&
-            x >= CLOSE_HIT_X0 && x < CLOSE_HIT_X1) {
-            m->zone = LZ_CLOSE;
-        } else if (y >= TOGGLE_HIT_Y0 && y < TOGGLE_HIT_Y1) {
-            m->zone = LZ_TOGGLE;
-        } else if (y >= PREV_Y0 && y < PREV_Y1) {
+    /* The panel is the only thing that reacts. It sits on the right
+     * of the frame, so a tap in the live view belongs to the camera and
+     * must not reach a control: with a y-only test the tap-to-focus
+     * gesture used to flip the LOOK switch.
+     *
+     * The bands are tested from the bottom up, because the bottom of the
+     * screen is where the finger lands furthest from the spot it was
+     * aimed at: the three buttons reach 26 px above their own rectangle
+     * and must not steal the track above them. */
+    if (x < RAIL_X0 || x >= RAIL_X1) return LOOK_REDRAW;
+
+    if (y >= BTN_HIT_Y0 && y < BTN_HIT_Y1) {
+        if (x >= BTN_PREV_X0 && x < BTN_PREV_X1) {
             m->zone = LZ_PREV;
-        } else if (y >= NEXT_Y0 && y < NEXT_HIT_Y1) {
+        } else if (x >= BTN_NEXT_X0 && x < BTN_NEXT_X1) {
             m->zone = LZ_NEXT;
-        } else {
-            int row = look_v3_row_at(look_v3_page_top(m), m->count, x, y);
-            if (row >= 0) {
-                m->zone = LZ_ROW;
-                m->zone_row = row;
-            }
+        } else if (x >= BTN_CLOSE_X0 && x < BTN_CLOSE_X1) {
+            m->zone = LZ_CLOSE;
         }
-    } else if (y >= STR_BAR_Y0 && y < STR_BAR_Y1 &&
-               x >= STR_BAR_X0 && x < PLUS_HIT_X1) {
+        return LOOK_REDRAW;
+    }
+    if (y >= TRACK_Y0 && y < TRACK_Y1) {
+        m->zone = LZ_TRACK;
+        m->dragging = 1;
+        return strength_delta(m, look_v3_strength_from_x(x) - look_v3_strength(m));
+    }
+    if (y >= STR_ROW_Y0 && y < STR_ROW_Y1) {
         if (x >= MINUS_HIT_X0 && x < MINUS_HIT_X1) {
             m->zone = LZ_MINUS;
-        } else if (x >= TRACK_HIT_X0 && x < TRACK_HIT_X1) {
-            m->zone = LZ_TRACK;
-            m->dragging = 1;
-            return strength_delta(m, look_v3_strength_from_x(x) - look_v3_strength(m));
         } else if (x >= PLUS_HIT_X0 && x < PLUS_HIT_X1) {
             m->zone = LZ_PLUS;
+        }
+        return LOOK_REDRAW;
+    }
+    if (y >= SEG_Y0 && y < SEG_Y1) {
+        m->zone = LZ_TOGGLE;
+        m->zone_row = (x >= SEG_OFF_X0) ? 1 : 0;
+        return LOOK_REDRAW;
+    }
+    {
+        int row = look_v3_row_at(look_v3_page_top(m), m->count, x, y);
+        if (row >= 0) {
+            m->zone = LZ_ROW;
+            m->zone_row = row;
         }
     }
     return LOOK_REDRAW;

@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
-"""Render the V3.1 overlay mock-up on a captured frame.
+"""Render the V3.3 overlay mock-up on a captured frame.
 
 Geometry comes from src/look_menu.h, palette from src/look_ui.c, look names
-from the real package (packages/default-18.bin), so the picture cannot drift
-away from the code.
+from the short name table (src/short_names.h) and the real package
+(packages/default-18.bin), so the picture cannot drift away from the code.
 
 Fidelity notes (the camera constrains these, the mock honours them):
   * GEN_Label has exactly one font id and one colour on this body, so every
     label is drawn in the same size and the same colour. Hierarchy comes
-    from the background plates, the orange bar and the position - never from
-    a different size or colour. See docs/03-ui-spec.md, section four.
+    from the background plates, the frames, the orange bar and the position
+    - never from a different size or colour. See docs/03-ui-spec.md.
+  * Every control is drawn with a 1 px edge, the way GEN_Panel draws it
+    when setEdgeSize() and setEdgeColorDirect() are used. The frames are
+    what make a target visible.
   * The mock approximates the alpha blending and the font metrics; both
-    still have to be confirmed on the body itself.
+    still have to be confirmed on the body itself. The scenes are rendered
+    a second time with a 22 px font, so the worst case of a bigger body
+    font is visible before the module is flashed.
 
 Usage:
     python tools/render_ui_mock.py [background.png] [-o outdir]
@@ -72,6 +77,15 @@ def read_palette(path: Path) -> dict:
     return out
 
 
+def read_short_names(path: Path) -> dict:
+    """The short name table of src/short_names.h: {"id", "name"} pairs."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    out = {}
+    for m in re.finditer(r'\{\"([^\"]+)\",\s*\"([^\"]+)\"\}', text):
+        out[m.group(1)] = m.group(2)
+    return out
+
+
 def read_looks(package: Path) -> list:
     """ZVLOOK01 v1: 20 B header, records of id[32] + name[64]."""
     data = package.read_bytes()
@@ -106,6 +120,21 @@ def make_bright_frame(path: Path) -> Path:
     return path
 
 
+def make_scene_frame(path: Path) -> Path:
+    """A quiet scene for the mock, so the panel is read on its own."""
+    from PIL import Image
+    img = Image.new("RGB", (640, 480))
+    px = img.load()
+    for y in range(480):
+        for x in range(640):
+            u = x / 639.0
+            v = y / 479.0
+            g = int(40 + 90 * v + 30 * u)
+            px[x, y] = (int(g * 0.92), int(g * 0.96), int(g))
+    img.save(path)
+    return path
+
+
 def main() -> int:
     argv = sys.argv[1:]
     outdir = ROOT / "build" / "ui-mock"
@@ -131,15 +160,16 @@ def main() -> int:
             if cand.is_file():
                 bg_path = cand
                 break
-    if bg_path is None or not bg_path.is_file():
-        raise SystemExit("need a background frame: python tools/render_ui_mock.py <frame.png>")
 
     from PIL import Image, ImageDraw, ImageFont
 
     d = read_defines(ROOT / "src" / "look_menu.h")
     pal = read_palette(ROOT / "src" / "look_ui.c")
+    shorts = read_short_names(ROOT / "src" / "short_names.h")
     looks = read_looks(package)
     outdir.mkdir(parents=True, exist_ok=True)
+    if bg_path is None or not bg_path.is_file():
+        bg_path = make_scene_frame(outdir / "bg-scene.png")
 
     font_path = None
     for cand in ("C:/Windows/Fonts/msyh.ttc", "C:/Windows/Fonts/simsun.ttc",
@@ -149,9 +179,10 @@ def main() -> int:
             break
     if font_path is None:
         raise SystemExit("no CJK font found")
+
     # One font id on the body -> one size for every label.
-    F = ImageFont.truetype(font_path, 20)
-    f_small = ImageFont.truetype(font_path, 16)   # annotation only
+    FONTS = {px: ImageFont.truetype(font_path, px) for px in (16, 18, 20, 22, 24)}
+    f_small = FONTS[16]
 
     def blend(base, box, rgba):
         """Alpha-blend a solid colour into a box, keeping the translucency."""
@@ -159,106 +190,128 @@ def main() -> int:
         if a <= 0:
             return
         x0, y0, x1, y1 = box
+        if x1 <= x0 or y1 <= y0:
+            return
         region = base.crop((x0, y0, x1, y1)).convert("RGBA")
         ov = Image.new("RGBA", region.size, (r, g, b, a))
-        # alpha_composite() keeps the region's own alpha, paste() puts it back
-        # at the right place (Image.alpha_composite(dest, src) would need the
-        # same size and would otherwise land in the top-left corner).
         base.paste(Image.alpha_composite(region, ov), (x0, y0))
 
-    def text(base, xy, txt, font, rgba):
+    def frame(base, box, rgba, width=1):
+        """The 1 px edge GEN_Panel draws around a box."""
+        x0, y0, x1, y1 = box
+        blend(base, (x0, y0, x1, y0 + width), rgba)
+        blend(base, (x0, y1 - width, x1, y1), rgba)
+        blend(base, (x0, y0, x0 + width, y1), rgba)
+        blend(base, (x1 - width, y0, x1, y1), rgba)
+
+    def text(base, xy, txt, font, rgba=(255, 255, 255, 255)):
         layer = Image.new("RGBA", base.size, (0, 0, 0, 0))
         ImageDraw.Draw(layer).text(xy, txt, font=font, fill=rgba)
         base.alpha_composite(layer)
 
-    LABEL = (255, 255, 255, 255)   # the single label colour of this body
+    def text_w(draw, txt, font):
+        return int(draw.textlength(txt, font=font))
 
     def render(page=0, sel=1, last=1, strength=10, look_on=True, name="mock",
-               annotate=False, background=None):
+               font_px=20, annotate=False, background=None):
         img = Image.open(background or bg_path).convert("RGB")
         if img.size != (640, 480):
             img = img.resize((640, 480))
         img = img.convert("RGBA")
+        draw = ImageDraw.Draw(img)
+        F = FONTS[font_px]
 
         RAIL_X0, RAIL_X1 = d["RAIL_X0"], d["RAIL_X1"]
         INNER_X0, INNER_X1 = d["INNER_X0"], d["INNER_X1"]
         rows = d["LOOK_ROWS"]
         top = page * rows
         row_dy = (d["ROW_H"] - 24) // 2
+        current = sel if sel > 0 else last
 
-        # panel (translucent dark glass) + 1 px seam
+        # the panel (translucent dark glass) and the seam to the live view
         blend(img, (RAIL_X0, 0, RAIL_X1, 480), pal["RAIL"])
         blend(img, (d["EDGE_X"], 0, d["EDGE_X"] + 1, 480), pal["RAIL_EDGE"])
-        for dy in ("DIV1_Y", "PAGER_DIV_Y", "DIV2_Y"):
-            blend(img, (INNER_X0, d[dy], INNER_X1, d[dy] + 1), pal["DIV"])
 
-        # header + close
-        text(img, (INNER_X0, d["TITLE_Y0"] + 1), "LOOK 滤镜", F, LABEL)
-        blend(img, (d["CLOSE_X0"], d["CLOSE_Y0"], d["CLOSE_X1"], d["CLOSE_Y1"]), pal["BTN"])
-        text(img, (d["CLOSE_X0"] + 10, d["CLOSE_Y0"] + 2), "收起", F, LABEL)
+        # title row: the name on the left, the position on the right
+        text(img, (INNER_X0, d["TITLE_Y0"] + 1), "LOOK 滤镜", F)
+        counter = f"{current}/{len(looks)}" if current > 0 else f"--/{len(looks)}"
+        cw = text_w(draw, counter, F)
+        text(img, (d["COUNTER_X0"] + d["COUNTER_W"] - cw, d["TITLE_Y0"] + 1), counter, F)
 
-        # current line: the last pick stays visible even when LOOK is off
-        selected_index = sel if sel > 0 else last
-        if selected_index > 0:
-            cur = f"{selected_index:02d} · {looks[selected_index - 1][1]}"
-        else:
-            cur = "LOOK 已关闭"
-        text(img, (INNER_X0, d["CUR_Y0"] + 2), cur, F, LABEL)
+        # the two-way switch
+        for x0, x1, label, active in (
+                (d["SEG_ON_X0"], d["SEG_ON_X1"], "LOOK 开", look_on),
+                (d["SEG_OFF_X0"], d["SEG_OFF_X1"], "LOOK 关", not look_on)):
+            box = (x0, d["SEG_Y0"], x1, d["SEG_Y1"])
+            blend(img, box, pal["SEG_ON"] if active else pal["BOX"])
+            frame(img, box, pal["SEG_ON_EDGE"] if active else pal["BOX_EDGE"])
+            w = text_w(draw, label, F)
+            text(img, (x0 + (x1 - x0 - w) // 2, d["SEG_Y0"] + 2), label, F)
 
-        # list: selection plate + orange bar follow the pick
-        sel_row = -1
-        if selected_index > 0 and top <= selected_index - 1 < top + rows:
-            sel_row = selected_index - 1 - top
+        # the list: every look in its own box, numbered like the native menu
         for row in range(rows):
             index = top + row
-            y = d["LIST_Y0"] + row * d["ROW_STEP"]
             if index >= len(looks):
                 continue
-            if row == sel_row:
-                blend(img, (d["ROW_X0"], y, d["ROW_X1"], y + d["ROW_H"]), pal["ROW_SEL"])
-                blend(img, (d["ROW_X0"], y, d["ROW_X0"] + d["ACCENT_W"], y + d["ROW_H"]),
-                      pal["ACCENT"])
-            text(img, (d["ROW_TEXT_X"], y + row_dy), looks[index][1], F, LABEL)
+            y = d["LIST_Y0"] + row * d["ROW_STEP"]
+            picked = (current > 0 and current - 1 == index)
+            box = (d["ROW_X0"], y, d["ROW_X1"], y + d["ROW_H"])
+            blend(img, box, pal["ROW_PICK"] if picked else pal["ROW_IDLE"])
+            frame(img, box, pal["ROW_PICK_EDGE"] if picked else pal["ROW_EDGE"])
+            blend(img, (d["ROW_X0"] + 1, y + 1, d["ROW_X0"] + 1 + d["ACCENT_W"],
+                        y + d["ROW_H"] - 1),
+                  pal["ACCENT"] if picked else pal["ACCENT_DIM"])
+            name_txt = shorts.get(looks[index][0], looks[index][1])
+            text(img, (d["ROW_TEXT_X"], y + row_dy), f"{index + 1} {name_txt}", F)
 
-        # paging: a package that fits on one page has no pager at all
-        if len(looks) > rows:
-            blend(img, (RAIL_X0, d["PREV_Y0"], RAIL_X1, d["PREV_Y1"]), pal["BTN"])
-            text(img, (INNER_X0, d["PREV_Y0"] + 2), "上一页", F, LABEL)
-            blend(img, (RAIL_X0, d["NEXT_Y0"], RAIL_X1, d["NEXT_Y1"]), pal["BTN"])
-            text(img, (INNER_X0, d["NEXT_Y0"] + 2), "下一页", F, LABEL)
+        # strength: the minus button, the value and the plus button
+        for x0, x1, label in ((d["MINUS_X0"], d["MINUS_X1"], "-"),
+                              (d["PLUS_X0"], d["PLUS_X1"], "+")):
+            box = (x0, d["STR_ROW_Y0"], x1, d["STR_ROW_Y1"])
+            blend(img, box, pal["BOX"])
+            frame(img, box, pal["BOX_EDGE"])
+            w = text_w(draw, label, F)
+            text(img, (x0 + (x1 - x0 - w) // 2, d["STR_ROW_Y0"] + 1), label, F)
+        box = (d["STR_LBL_X"], d["STR_ROW_Y0"], d["STR_LBL_X"] + d["STR_LBL_W"],
+               d["STR_ROW_Y1"])
+        blend(img, box, pal["STR"])
+        frame(img, box, pal["STR_EDGE"])
+        label = f"强度 {strength * 10}%"
+        w = text_w(draw, label, F)
+        text(img, (d["STR_LBL_X"] + (d["STR_LBL_W"] - w) // 2, d["STR_ROW_Y0"] + 1),
+             label, F)
 
-        # strength: a floating bar over the live view, outside the panel
-        blend(img, (d["STR_BAR_X0"], d["STR_BAR_Y0"], d["STR_BAR_X1"], d["STR_BAR_Y1"]),
-              pal["RAIL"])
-        text(img, (d["STR_LBL_X"], d["STR_BAR_Y0"] + 10), "强度", F, LABEL)
-        text(img, (d["STR_VAL_X"], d["STR_BAR_Y0"] + 10), f"{strength * 10}%", F, LABEL)
-        blend(img, (d["MINUS_X0"], d["TRACK_Y0"], d["MINUS_X1"], d["TRACK_Y1"]), pal["BTN"])
-        text(img, (d["MINUS_X0"] + 4, d["TRACK_Y0"] + 4), "-", F, LABEL)
-        blend(img, (d["PLUS_X0"], d["TRACK_Y0"], d["PLUS_X1"], d["TRACK_Y1"]), pal["BTN"])
-        text(img, (d["PLUS_X0"] + 4, d["TRACK_Y0"] + 4), "+", F, LABEL)
-        seg_w = (d["TRACK_X1"] - d["TRACK_X0"]) // d["TRACK_SEGS"]
+        # the track: ten little boxes, so the steps are visible
+        span = d["TRACK_X1"] - d["TRACK_X0"]
         for i in range(d["TRACK_SEGS"]):
-            x = d["TRACK_X0"] + i * seg_w
-            col = pal["SEG"] if (i + 1) <= strength else pal["SEG_OFF"]
-            blend(img, (x, d["TRACK_Y0"] + 11, x + seg_w - 2, d["TRACK_Y0"] + 11 + d["SEG_H"]),
-                  col)
+            x0 = d["TRACK_X0"] + (i * span) // d["TRACK_SEGS"]
+            x1 = d["TRACK_X0"] + ((i + 1) * span) // d["TRACK_SEGS"]
+            box = (x0 + 1, d["TRACK_Y0"] + 2, x1 - 1, d["TRACK_Y0"] + 2 + d["SEG_H"])
+            lit = (i + 1) <= strength
+            blend(img, box, pal["TRACK_ON"] if lit else pal["TRACK_OFF"])
+            frame(img, box, pal["TRACK_ON_EDGE"] if lit else pal["TRACK_OFF_EDGE"])
 
-        # the single LOOK switch
-        blend(img, (RAIL_X0, d["TOGGLE_Y0"], RAIL_X1, d["TOGGLE_Y1"]),
-              pal["TOGGLE_ON"] if look_on else pal["TOGGLE_OFF"])
-        text(img, (INNER_X0, d["TOGGLE_Y0"] + 6), "LOOK 开" if look_on else "LOOK 关",
-             F, LABEL)
+        # the three buttons at the bottom
+        multi = len(looks) > rows
+        for x0, x1, label, live in (
+                (d["BTN_PREV_X0"], d["BTN_PREV_X1"], "上页", multi),
+                (d["BTN_NEXT_X0"], d["BTN_NEXT_X1"], "下页", multi),
+                (d["BTN_CLOSE_X0"], d["BTN_CLOSE_X1"], "收起", True)):
+            box = (x0, d["BTN_Y0"], x1, d["BTN_Y1"])
+            blend(img, box, pal["BOX"] if live else pal["BOX_DIM"])
+            frame(img, box, pal["BOX_EDGE"] if live else pal["BOX_DIM_EDGE"])
+            w = text_w(draw, label, F)
+            text(img, (x0 + (x1 - x0 - w) // 2, d["BTN_Y0"] + 5), label, F)
 
         if annotate:
             # Call-out boxes with the label in the live view, so nothing is
             # written on top of the overlay itself.
-            draw = ImageDraw.Draw(img)
             cyan = (0, 226, 232, 255)
             chip_bg = (0, 20, 24, 210)
-            columns = (636, 520, 404)
+            columns = (400, 250, 120)
             taken = {c: [] for c in columns}
 
-            def place_chip(x_right, y_want, label, leader_to=None):
+            def place_chip(x_right, y_want, label):
                 for col in (x_right,) + tuple(c for c in columns if c != x_right):
                     used = taken[col]
                     for dy in (0, -19, 19, -38, 38, -57, 57, -76, 76, -95, 95):
@@ -268,37 +321,35 @@ def main() -> int:
                         if any(abs(y - t) < 18 for t in used):
                             continue
                         used.append(y)
-                        w = draw.textlength(label, font=f_small)
+                        w = text_w(draw, label, f_small)
                         x = col - w
                         draw.rectangle([x - 3, y - 1, col + 3, y + 17],
                                        fill=chip_bg, outline=cyan)
                         draw.text((x, y), label, font=f_small, fill=cyan)
-                        if leader_to is not None:
-                            draw.line([x - 3, y + 8, leader_to, y + 8], fill=cyan)
                         return
 
-            def box(x0, y0, x1, y1, label, x_right=636, chip_y=None):
+            def box(x0, y0, x1, y1, label, x_right=400):
                 draw.rectangle([x0, y0, x1, y1], outline=cyan, width=1)
-                y = chip_y if chip_y is not None else (y0 + y1) // 2 - 8
-                place_chip(x_right, y, label, leader_to=x1)
+                place_chip(x_right, (y0 + y1) // 2 - 8, label)
 
-            draw.line([RAIL_X1, 0, RAIL_X1, 479], fill=cyan, width=1)
-            box(INNER_X0, d["TITLE_Y0"], d["CLOSE_X0"] - 6, d["TITLE_Y1"], "标题")
-            box(d["CLOSE_X0"], d["CLOSE_Y0"], d["CLOSE_X1"], d["CLOSE_Y1"], "收起")
-            box(INNER_X0, d["CUR_Y0"], INNER_X1, d["CUR_Y1"], "当前项")
+            box(INNER_X0, d["TITLE_Y0"], INNER_X0 + 110, d["TITLE_Y1"], "标题")
+            box(d["COUNTER_X0"], d["TITLE_Y0"], d["COUNTER_X0"] + d["COUNTER_W"],
+                d["TITLE_Y1"], "位置计数")
+            box(d["SEG_ON_X0"], d["SEG_Y0"], d["SEG_ON_X1"], d["SEG_Y1"], "LOOK 开")
+            box(d["SEG_OFF_X0"], d["SEG_Y0"], d["SEG_OFF_X1"], d["SEG_Y1"], "LOOK 关")
             box(d["ROW_X0"], d["LIST_Y0"], d["ROW_X1"],
                 d["LIST_Y0"] + (rows - 1) * d["ROW_STEP"] + d["ROW_H"],
                 f"列表 {rows} 行 × {d['ROW_H']} px")
-            # the bottom group sits in the column next to the panel, the
-            # strength bar owns the bottom of the live view
-            if len(looks) > rows:
-                box(RAIL_X0, d["PREV_Y0"], RAIL_X1, d["PREV_Y1"], "上一页")
-                box(RAIL_X0, d["NEXT_Y0"], RAIL_X1, d["NEXT_Y1"], "下一页")
-            box(RAIL_X0, d["TOGGLE_Y0"], RAIL_X1, d["TOGGLE_Y1"], "LOOK 开关")
-            box(d["STR_BAR_X0"], d["STR_BAR_Y0"], d["STR_BAR_X1"], d["STR_BAR_Y1"],
-                "强度条（浮在取景上）", x_right=636, chip_y=406)
-            place_chip(404, 120, "面板 38% = 244 px")
-            place_chip(404, 142, "取景区 62% = 396 px")
+            box(d["MINUS_X0"], d["STR_ROW_Y0"], d["MINUS_X1"], d["STR_ROW_Y1"], "减")
+            box(d["STR_LBL_X"], d["STR_ROW_Y0"], d["STR_LBL_X"] + d["STR_LBL_W"],
+                d["STR_ROW_Y1"], "强度")
+            box(d["PLUS_X0"], d["STR_ROW_Y0"], d["PLUS_X1"], d["STR_ROW_Y1"], "加")
+            box(d["TRACK_X0"], d["TRACK_Y0"], d["TRACK_X1"], d["TRACK_Y1"], "轨道")
+            box(d["BTN_PREV_X0"], d["BTN_Y0"], d["BTN_PREV_X1"], d["BTN_Y1"], "上页")
+            box(d["BTN_NEXT_X0"], d["BTN_Y0"], d["BTN_NEXT_X1"], d["BTN_Y1"], "下页")
+            box(d["BTN_CLOSE_X0"], d["BTN_Y0"], d["BTN_CLOSE_X1"], d["BTN_Y1"], "收起")
+            place_chip(400, 150, f"面板 {RAIL_X1 - RAIL_X0} px")
+            place_chip(400, 172, f"取景区 {RAIL_X0} px")
 
         out = outdir / f"ui-mock-{name}.png"
         img.convert("RGB").save(out)
@@ -312,7 +363,6 @@ def main() -> int:
     render(page=0, sel=1, last=1, strength=10, look_on=True, name="01-open-100")
     render(page=0, sel=1, last=1, strength=5, look_on=True, name="02-strength-50")
     render(page=0, sel=1, last=1, strength=1, look_on=True, name="03-strength-10")
-    # The page scenes only exist when the package really has that many looks.
     if pages >= 2:
         pick = rows + 1
         render(page=1, sel=pick, last=pick, strength=10, look_on=True, name="04-page2")
@@ -321,9 +371,14 @@ def main() -> int:
         render(page=2, sel=pick, last=pick, strength=10, look_on=True, name="05-page3")
     render(page=0, sel=0, last=1, strength=10, look_on=False, name="06-look-off")
     pick = min(4, len(looks))
-    render(page=0, sel=pick, last=pick, strength=10, look_on=True, name="07-layout", annotate=True)
+    render(page=0, sel=pick, last=pick, strength=10, look_on=True, name="07-layout",
+           annotate=True)
     render(page=0, sel=1, last=1, strength=10, look_on=True, name="08-bright-scene",
            background=bright)
+    # The body font may be a little bigger than the mock font: the worst
+    # case has to be readable as well.
+    render(page=0, sel=pick, last=pick, strength=5, look_on=True, name="09-font22",
+           font_px=22)
     return 0
 
 
