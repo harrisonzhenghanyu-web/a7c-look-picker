@@ -75,6 +75,9 @@ int main(void) {
           "the list must not run into the strength row");
     CHECK(TRACK_Y1 <= BTN_HIT_Y0, "the track must not reach into the buttons");
     CHECK(BTN_Y1 <= 480, "the buttons must stay inside the frame");
+    CHECK(BTN_Y1 <= TOUCH_MAX_Y,
+          "the buttons must stay above the line where the body stops "
+          "reporting touches");
     CHECK(ROW_TEXT_X + ROW_TEXT_W <= ROW_X1,
           "the name of a look has to fit into its row");
     CHECK(STR_LBL_X >= MINUS_HIT_X1, "the minus target must not reach the label");

@@ -82,7 +82,7 @@ def main() -> int:
             "BTN_PREV_X0", "BTN_PREV_X1", "BTN_NEXT_X0", "BTN_NEXT_X1",
             "BTN_CLOSE_X0", "BTN_CLOSE_X1", "BTN_HIT_Y0", "BTN_HIT_Y1",
             "MINUS_HIT_X0", "MINUS_HIT_X1", "PLUS_HIT_X0", "PLUS_HIT_X1",
-            "TOUCH_SLOP", "LOOK_ROWS", "LOOK_MAX"]
+            "TOUCH_SLOP", "LOOK_ROWS", "LOOK_MAX", "TOUCH_MAX_Y"]
     missing = [n for n in need if n not in d]
     if missing:
         print("missing defines:", missing)
@@ -203,6 +203,15 @@ def main() -> int:
     if FRAME_H - d["BTN_Y1"] < 30:
         errors.append(f"the buttons are only {FRAME_H - d['BTN_Y1']} px above the "
                       "bottom of the screen, where the finger is least reliable")
+    # the bottom strip of this screen does not report touches at all
+    if d["BTN_Y1"] > d["TOUCH_MAX_Y"]:
+        errors.append(f"the buttons reach y {d['BTN_Y1']}, but the body stops "
+                      f"reporting touches at y {d['TOUCH_MAX_Y']}: they would be "
+                      "unreachable")
+    for name, y0, y1 in bands:
+        if y1 > d["TOUCH_MAX_Y"]:
+            errors.append(f"the {name} reaches y {y1}, below the touchable area "
+                          f"(y {d['TOUCH_MAX_Y']})")
 
     if errors:
         print("layout problems:")

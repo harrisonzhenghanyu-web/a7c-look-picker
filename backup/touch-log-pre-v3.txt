@@ -827,3 +827,24 @@ s=5 x=150 y=437 z0=0 z=7 sel=6 str=10 n=18
 s=6 x=32767 y=32767 z0=7 z=0 sel=0 str=10 n=18
 s=5 x=183 y=437 z0=0 z=7 sel=0 str=10 n=18
 s=6 x=32767 y=32767 z0=7 z=0 sel=6 str=10 n=18
+attach looks=18
+s=5 x=47 y=114 z0=0 z=1 sel=0 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=2 str=10 n=18
+s=5 x=57 y=95 z0=0 z=1 sel=2 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=1 str=10 n=18
+s=5 x=97 y=139 z0=0 z=1 sel=1 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=2 str=10 n=18
+s=5 x=75 y=176 z0=0 z=1 sel=2 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=3 str=10 n=18
+s=5 x=70 y=227 z0=0 z=1 sel=3 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=4 str=10 n=18
+s=5 x=52 y=249 z0=0 z=1 sel=4 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=5 str=10 n=18
+s=5 x=57 y=304 z0=0 z=1 sel=5 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=6 str=10 n=18
+s=5 x=72 y=338 z0=0 z=1 sel=6 str=10 n=18
+s=6 x=32767 y=32767 z0=1 z=0 sel=7 str=10 n=18
+s=5 x=193 y=403 z0=0 z=4 sel=7 str=9 n=18
+s=6 x=32767 y=32767 z0=4 z=0 sel=7 str=9 n=18
+s=5 x=198 y=379 z0=0 z=6 sel=7 str=9 n=18
+s=6 x=32767 y=32767 z0=6 z=0 sel=7 str=10 n=18

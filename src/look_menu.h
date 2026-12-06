@@ -140,6 +140,19 @@
 #define BTN_HIT_Y1 444
 #define BTN_TEXT_W 60
 
+/* The lowest y the body ever reports a touch at.
+ *
+ * 370 presses of four real sessions, the highest y the body ever reported
+ * is 441 - and it is hit again and again (25 presses between 439 and
+ * 441). The bottom 39 px of the 640x480 screen are therefore NOT touch
+ * sensitive: the panel simply does not report a finger there. A control
+ * drawn below this line can never be pressed, whatever its hit zone
+ * says. The V3.3 buttons sat at y 444..478 - dead strip - and could not
+ * be hit at all.
+ *
+ * Nothing may be drawn below this line. */
+#define TOUCH_MAX_Y 441
+
 /* Touch slack on the x based controls.
  *
  * The body reports where the finger touches the glass, and a finger is much
