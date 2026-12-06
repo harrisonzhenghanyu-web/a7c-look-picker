@@ -191,15 +191,18 @@ def main() -> int:
         errors.append(f"a button is {d['BTN_W']} px wide, too narrow for 收起")
     if d["BTN_GAP"] < 6:
         errors.append("the buttons need a visible gap between them")
-    if d["BTN_HIT_Y1"] != d["BTN_Y1"]:
-        errors.append("the button target has to reach the bottom of the frame")
+    if d["BTN_HIT_Y1"] < d["BTN_Y1"] or d["BTN_HIT_Y1"] > FRAME_H:
+        errors.append("the button target has to cover the buttons")
     if d["BTN_HIT_Y0"] < d["TRACK_Y1"]:
         errors.append("the button target reaches into the track")
     if d["BTN_HIT_Y0"] > d["BTN_Y0"] - SLOP_Y_BOTTOM:
         errors.append(f"the button target reaches only {d['BTN_Y0'] - d['BTN_HIT_Y0']} px "
                       f"above the buttons, the finger loses {SLOP_Y_BOTTOM} px")
-    if d["BTN_Y1"] - d["BTN_Y0"] < 30:
+    if d["BTN_Y1"] - d["BTN_Y0"] < 40:
         errors.append("the buttons are too small for a finger")
+    if FRAME_H - d["BTN_Y1"] < 30:
+        errors.append(f"the buttons are only {FRAME_H - d['BTN_Y1']} px above the "
+                      "bottom of the screen, where the finger is least reliable")
 
     if errors:
         print("layout problems:")

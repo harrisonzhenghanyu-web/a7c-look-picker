@@ -30,7 +30,12 @@
  */
 
 #define LOOK_MAX      18
-#define LOOK_ROWS     7
+/* Six looks per page: 18 looks then fill exactly three pages, and the
+ * bottom row of buttons moves 44 px clear of the bottom edge of the
+ * screen. That edge is where the finger reports its contact up to 26 px
+ * above the spot it was aimed at, and the buttons were unreachable
+ * there. */
+#define LOOK_ROWS     6
 #define LOOK_STR_MIN  1
 #define LOOK_STR_MAX  10
 
@@ -99,16 +104,16 @@
 /* Strength: "-" / "强度 N%" / "+" on one row, the track right under it.
  * The track is the full width of the panel, so one step is 21 px - the
  * finger lands up to 15 px off and used to be one and a half steps off. */
-#define STR_ROW_Y0 376
-#define STR_ROW_Y1 400
+#define STR_ROW_Y0 330
+#define STR_ROW_Y1 354
 #define MINUS_X0 (INNER_X0)
 #define MINUS_X1 (INNER_X0 + 28)
 #define STR_LBL_X (MINUS_X1 + 20)
 #define STR_LBL_W 120
 #define PLUS_X0  (INNER_X1 - 28)
 #define PLUS_X1  (INNER_X1)
-#define TRACK_Y0 402
-#define TRACK_Y1 416
+#define TRACK_Y0 356
+#define TRACK_Y1 370
 #define TRACK_X0 (INNER_X0)
 #define TRACK_X1 (INNER_X1)
 #define TRACK_SEGS 10
@@ -118,9 +123,11 @@
  *
  * At the bottom edge of the screen the finger reports the contact up to
  * 26 px above the spot it was aimed at, so the touch target of this row
- * reaches that far up. */
-#define BTN_Y0     444
-#define BTN_Y1     478
+ * reaches that far up. The buttons therefore do not sit at the bottom
+ * edge: they are 40 px above it, and the target reaches up to the track
+ * above them - one pixel more would steal the track. */
+#define BTN_Y0     396
+#define BTN_Y1     440
 #define BTN_GAP    8
 #define BTN_W      ((INNER_X1 - INNER_X0 - 2 * BTN_GAP) / 3)
 #define BTN_PREV_X0 (INNER_X0)
@@ -129,8 +136,8 @@
 #define BTN_NEXT_X1 (BTN_NEXT_X0 + BTN_W)
 #define BTN_CLOSE_X0 (BTN_NEXT_X1 + BTN_GAP)
 #define BTN_CLOSE_X1 (INNER_X1)
-#define BTN_HIT_Y0 418
-#define BTN_HIT_Y1 478
+#define BTN_HIT_Y0 370
+#define BTN_HIT_Y1 444
 #define BTN_TEXT_W 60
 
 /* Touch slack on the x based controls.

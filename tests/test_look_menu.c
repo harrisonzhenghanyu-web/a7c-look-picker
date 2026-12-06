@@ -91,19 +91,19 @@ int main(void) {
     CHECK(m.count == 18, "count");
     CHECK(m.sel == 0, "nothing selected at boot");
     CHECK(look_v3_strength(&m) == LOOK_STR_MAX, "strength defaults to 100%%");
-    CHECK(look_v3_page_count(&m) == 3, "18 looks fit on 3 pages of 7");
+    CHECK(look_v3_page_count(&m) == 3, "18 looks fit on 3 pages of 6");
 
     /* --- row hit testing ---------------------------------------------- */
     CHECK(look_v3_row_at(0, 18, PANEL_X, row_y(0)) == 0, "row 0");
-    CHECK(look_v3_row_at(0, 18, PANEL_X, row_y(6)) == 6, "row 6");
-    CHECK(look_v3_row_at(0, 18, PANEL_X, row_y(7)) == -1,
-          "row 7 is past the visible list");
+    CHECK(look_v3_row_at(0, 18, PANEL_X, row_y(5)) == 5, "row 5");
+    CHECK(look_v3_row_at(0, 18, PANEL_X, row_y(6)) == -1,
+          "row 6 is past the visible list");
     CHECK(look_v3_row_at(0, 18, VIEW_X, row_y(0)) == -1,
           "the viewfinder side never hits a row");
     CHECK(look_v3_row_at(0, 3, PANEL_X, row_y(3)) == -1,
           "rows past the package size are not selectable");
-    CHECK(look_v3_row_at(7, 18, PANEL_X, row_y(0)) == 0,
-          "the second page starts at index 7");
+    CHECK(look_v3_row_at(6, 18, PANEL_X, row_y(0)) == 0,
+          "the second page starts at index 6");
 
     /* The band of a row is the whole 44 px step, so the 4 px between two
      * boxes belongs to the row above it and there is no dead strip. */

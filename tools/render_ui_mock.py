@@ -295,7 +295,8 @@ def main() -> int:
             box = (x0, d["BTN_Y0"], x1, d["BTN_Y1"])
             blend(img, box, pal["BOX"] if live else pal["BOX_DIM"])
             frame(img, box, pal["BOX_EDGE"] if live else pal["BOX_DIM_EDGE"])
-            text(img, (x0 + d["LABEL_PAD"], d["BTN_Y0"] + 5), label, F)
+            text(img, (x0 + d["LABEL_PAD"], d["BTN_Y0"] +
+                        (d["BTN_Y1"] - d["BTN_Y0"] - 24) // 2), label, F)
 
         if annotate:
             # Call-out boxes with the label in the live view, so nothing is
@@ -336,11 +337,11 @@ def main() -> int:
                 d["LIST_Y0"] + (rows - 1) * d["ROW_STEP"] + d["ROW_H"],
                 f"列表 {rows} 行 × {d['ROW_H']} px", chip_y=190)
             box(d["MINUS_X0"], d["STR_ROW_Y0"], d["PLUS_X1"], d["STR_ROW_Y1"],
-                "强度行", x_right=live_x - 150, chip_y=388)
+                "强度行", x_right=live_x - 150, chip_y=336)
             box(d["TRACK_X0"], d["TRACK_Y0"], d["TRACK_X1"], d["TRACK_Y1"],
-                "轨道 10 段", x_right=live_x - 150, chip_y=412)
+                "轨道 10 段", x_right=live_x - 150, chip_y=358)
             box(d["BTN_PREV_X0"], d["BTN_Y0"], d["BTN_CLOSE_X1"], d["BTN_Y1"],
-                "底部三键", x_right=live_x - 150, chip_y=436)
+                "底部三键", x_right=live_x - 150, chip_y=412)
             live = RAIL_X0 if RAIL_X0 else 640 - RAIL_X1
             chip(live_x, 150, f"面板 {RAIL_X1 - RAIL_X0} px")
             chip(live_x, 172, f"取景区 {live} px")
