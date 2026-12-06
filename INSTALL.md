@@ -87,8 +87,11 @@ pip install pyusb
 
 ### 2.4 整盘备份（强烈建议）
 
-**α7C 没有已核实的救砖通道。** 写坏了大概率只能返厂。动手之前先做一次整机备份
-（本仓库 `tools/backup_body.py` 可以把 `/setting/zvc` 整个拉回电脑）。
+**救砖通道不在本仓库里，但已经有了。** 作者的免拆机教程：
+[A7C 救砖免拆机教程（小红书）](https://xhslink.cn/o/381FbKLmyik)。
+本仓库没有独立验证过它，动手之前请先读完那篇笔记。
+另外，动手之前先做一次整机备份（本仓库 `tools/backup_body.py` 可以把
+`/setting/zvc` 整个拉回电脑）。
 
 ---
 
@@ -100,8 +103,8 @@ cd a7c-look-picker
 git log -1 --oneline
 ```
 
-> 如果 `git clone` 默认拉到的分支不是 `v3.0`（仓库默认分支可能还指在 `v2.0`），
-> 用上面的 `-b v3.0` 明确指定。克隆后 `git log -1` 确认在 v3.0 线上。
+> 仓库默认分支已经指向 `v3.0`，上面的 `-b v3.0` 是保险。
+> 克隆后 `git log -1` 确认在 v3.0 线上（当前内容是 **V3.6**）。
 
 ---
 
@@ -260,7 +263,7 @@ python tools\v3_package.py manifest packages\upstream\fuji-complete-12.bin
 
 | 文件 | 字节 | sha256（前 16 位） | md5 |
 | --- | --- | --- | --- |
-| `dist/a7c-look-v3.so` | 13532 | `5b238bf8acb33b39b` | `f84abd3f76ed2a5ac6b3f4606526648c` |
+| `dist/a7c-look-v3.so` | 13532 | `34d32881f8069b0b` | `30ed23533224204fab754bad499c327e` |
 | `dist/zvc_v3_loader.elf` | 5536 | `eaabe5da4e73a544` | `a685e6d092c780301126691d3fac22d3` |
 | `dist/a7c-look-guard.elf` | 17464 | `4d7551fd78628c8e` | `f796c88aea8b27a28d3391d15059fd1d` |
 | `dist/req-install.req` | 448 | `5bac94b70233c575` | `8335d838dfaf1db9ba6f8591d84f5030` |
@@ -282,7 +285,9 @@ Get-FileHash dist\a7c-look-v3.so -Algorithm SHA256
 
 ## 11. 风险，请先读完这一段
 
-* **没有已核实的救砖通道。** α7C 的 eMMC 没有验证过的恢复流程，写坏大概率返厂。
+* **救砖通道不在本仓库里，但已经有了。** 作者的免拆机教程：
+  [A7C 救砖免拆机教程（小红书）](https://xhslink.cn/o/381FbKLmyik)。
+  本仓库没有独立验证过它，动手之前请先读完那篇笔记。
 * **只验证过 ILCE-7C / FW 2.00。** 地址硬编码，换固件必死。
 * 视觉上"卡死"的现象出现过一次（开机 30 秒内乱按 MENU / 戳屏幕）。拔电池重来。
 * 浮层改的是**运行内存**：冻结 `im.elf` 全部线程 → 往代码洞写 payload →

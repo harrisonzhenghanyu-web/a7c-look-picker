@@ -1,11 +1,11 @@
-# α7C LOOK Picker — V3.0
+# α7C LOOK Picker — V3.6
 
 给 Sony **ILCE-7C（α7C，固件 2.00 / `39119_05.2021111501`）** 做的机内 LOOK（电影滤镜）选择器。
 
 **长按 MENU 2 秒**唤出浮层，点一行即时换 look，可以调强度，开机自启。不碰机身固件。
 
 ![状态：实机跑通](https://img.shields.io/badge/%E5%AE%9E%E6%9C%BA-%E8%B7%91%E9%80%9A-brightgreen)
-![版本：3.0](https://img.shields.io/badge/%E7%89%88%E6%9C%AC-3.0-blue)
+![版本：3.6](https://img.shields.io/badge/%E7%89%88%E6%9C%AC-3.6-blue)
 ![机型：ILCE-7C](https://img.shields.io/badge/%E6%9C%BA%E5%9E%8B-ILCE--7C-lightgrey)
 ![固件：2.00](https://img.shields.io/badge/%E5%9B%BA%E4%BB%B6-2.00-lightgrey)
 ![许可：非商用](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-PolyForm%20Noncommercial-orange)
@@ -13,16 +13,19 @@
 > **装之前先看 [INSTALL.md](INSTALL.md)**，尤其第 0 节：
 > **装完每次冷启动前，请确认相机蓝牙是开着的**（原因见那里）。
 
-![浮层：左侧面板 + 编号列表 + 带框控件](docs/images/ui-v3.3-panel.png)
+![浮层：左侧面板 + 屏幕下方的强度工具条](docs/images/ui-v3.6-panel.png)
 
 *上面是**离线渲染的界面示意图**（几何与配色直接从 `src/look_menu.h` /
 `src/look_ui.c` 解析出来，不是手画的），不是真机截图——机身上所有标签同一字号、
-同一字色，层次靠底色、外框和位置做。V3.3 的**真机验证还没做**，
-离线验证记录见 [`docs/04-verified.md`](docs/04-verified.md) 第 7.14 节。*
+同一字色，层次靠底色、外框和位置做。*
+
+*这一版（V3.6）**已经在真机上跑通**：触摸日志（91 次按压）里 `−` 命中 **27 次**、
+落点散布 65 px 而**零丢失**，强度每次恰好降一档；`上页 / 下页 / 收起` 也都命中。
+完整记录见 [`docs/04-verified.md`](docs/04-verified.md) 第 7.16 节。*
 
 ---
 
-## V3.0 做了什么
+## V3.6 做了什么
 
 ### 1. 滤镜外置：换滤镜不用重编译
 
@@ -48,16 +51,16 @@ packages/default-18.bin  ──▶   look-package.bin   ← 外部滤镜包（ZV
 仓库里**带了七套包**（18 档默认包 + 上游 6 套），装机时全部传到机身的
 `/setting/zvc/packs/`，以后换包不用再连电脑传文件。
 
-### 2. UI 重做：左侧面板，照抄机身原生「滤镜效果」页
+### 2. UI 重做：左侧面板 + 屏幕下方的强度工具条
 
 V2 的浮层是左边一条 152 px 竖条，列表画满 7 行，**所有超出真实档数的行都写着
 "关闭 Look"**——这就是"三个关闭 LOOK"的来源。
 
-**V3.3 的浮层**（本轮改造）：
+**V3.6 的浮层**（本轮改造）：
 
 * 面板在**左侧 228 px**（x 0–228），取景占右边 412 px
-* 所有文字一律**左对齐**：计数跟在标题后面（x 120），不贴在面板右边；
-  开关、强度、三键的文字都从各自框的左边起（`LABEL_PAD` 8 px）
+* 所有文字一律**左对齐**：计数跟在标题后面（x 108），不贴在面板右边；
+  开关、强度读数、三键的文字都从各自框的左边起（`LABEL_PAD` 8 px）
 * 信息结构照抄机身原生「滤镜效果」页：标题行带**位置计数**（`18/18`）→
   标题下是 **`LOOK 开` / `LOOK 关` 两段开关** → **编号列表**（`1 标准`）→
   底部**三键**（`上页` / `下页` / `收起`）
@@ -65,13 +68,22 @@ V2 的浮层是左边一条 152 px 竖条，列表画满 7 行，**所有超出�
   `setEdgeColorDirect`）：框就是命中目标的边界，一眼看出按钮到哪为止，
   不容易误触——这是上游 look picker 每个按钮都有的画法
 * 档位行 40 px、步距 44 px（手指实测的硬约束），每页 **6 行**
-  （18 档正好 3 页）；底部三键离屏幕底边 40 px，不贴着底边
-* 强度**收进面板**：`-` / `强度 N%` / `+` 一行，下面是**整条面板宽**的
-  10 段轨道，每段 **21 px**（旧版浮在取景上只有 11 px，手指偏 15 px 就跳一档半）
+  （18 档正好 3 页）
+* 底部三键改成**通栏、上下叠放**：`上页` y 376–402、`下页` y 404–430，
+  都是 x 4–156 的整行，`收起` 在右下角纵跨两行。手指偏右十几到三十 px
+  仍然落在同一根条上——按哪一根由**行**决定，不由列决定
+* **强度控件浮在取景区下方**（工具条 x 342–590，y 368–430）：
+  `−` 在 **x 350–396**（屏幕中部，V3.2 命中 15 次的位置）、10 段滑条
+  x 420–520、`+` 在 x 534–580。面板里只留一条 `强度 N%` **读数**
+* **`−` / `+` 的命中区比盒子宽一倍**（`−` 的命中区是 x 326–420，
+  盒子只有 x 350–396）：真机实测同一个键的落点能散布 **65 px**，
+  命中区窄一点就整片漏掉
 * 行与行之间那 4 px 的缝**也算命中带**：带框以后那条缝在画面上看得见，
   按上去没反应才是最糟的误触
 
-<img src="docs/images/ui-v3.3-layout.png" alt="V3.3 版式示意：左侧面板、每个控件带框、10 段强度轨道" width="480">
+<img src="docs/images/ui-v3.6-layout.png" alt="V3.6 版式示意：左侧面板、每个控件带框、屏幕下方的强度工具条" width="480">
+
+<img src="docs/images/ui-v3.6-strength.png" alt="V3.6：强度 50% 时的浮层（工具条上的滑条点亮一半）" width="480">
 
 ### 3. 强度：10% – 100%，按档记忆
 
@@ -142,19 +154,19 @@ python tools\deploy_v3_full.py --package packages\upstream\default-18-film.bin
 | --- | --- |
 | 外部包 → 内核目录的装载链路 | ✅ **真机验证**（`load.log`：`count=18 digest=c58dd4af rc=0`） |
 | 浮层 UI（V3.0 左侧玻璃栏 / 翻页 / 收起 / LOOK 开关） | ✅ **真机验证**（触摸日志 + 用户复测确认） |
-| 浮层 UI（V3.3 左侧面板 / 带框控件 / 左对齐 / 分段开关） | ⏳ **待真机验证**（离线全绿，见 `docs/04-verified.md` §7.14） |
+| 浮层 UI（V3.3–V3.6 左侧面板 / 带框控件 / 左对齐 / 分段开关 / 通栏翻页条 / 屏幕下方强度工具条） | ✅ **真机验证**（触摸日志 91 次按压：`−` 命中 27 次、`上页` 9 次、`下页` 10 次、`收起` 3 次，见 `docs/04-verified.md` §7.14–7.16） |
 | 18 档滤镜换色 | ✅ **真机验证**（拔 USB 看取景，颜色变化可见） |
 | 强度按比例混合（10% ↔ 100%） | ✅ **真机验证**（两档画面明显不同） |
 | 通俗简称显示 | ✅ **真机验证** |
 | 开机自启（钩子三件套） | ✅ 装机 + 冷启动复测通过（v2.2.1 起的 `/etc` 版钩子） |
 | 换滤镜包 | ✅ 七套包已在机身，改 `active` + 冷启动即可（**仍需连电脑**，见 INSTALL.md §7） |
-| 主机侧单测 | ✅ **412 项 0 失败**（菜单 164 / 包指纹 10 / 清单 106 / 简称 132） |
+| 主机侧单测 | ✅ **504 项 0 失败**（菜单 256 / 包指纹 10 / 清单 106 / 简称 132） |
 | 版式几何自检 | ✅ `tools/check_layout.py` 通过 |
 | ABI 门禁 | ✅ 浮层 / 装载器 / 注入器全部 PASS（softfp，无 NEON） |
 | SD 卡导入 | ⏮ 未开始（协议已就位，见 `docs/02-package-format.md`） |
 | 机身内包选择器（不连电脑换包） | ⏮ 未开始 |
 | 转盘 / 方向键导航 | ❌ 未做（键码未取） |
-| 救砖通道 | ❌ **没有**。α7C 没有已验证的 eMMC 恢复路径 |
+| 救砖通道 | ✅ **有了**：作者的免拆机教程 [A7C 救砖免拆机教程（小红书）](https://xhslink.cn/o/381FbKLmyik)。本仓库不自带恢复流程，动手前先读完全文 |
 
 ---
 
@@ -180,7 +192,7 @@ python tools\deploy_v3_full.py --package packages\upstream\default-18-film.bin
 | [INSTALL.md](INSTALL.md) | **安装指引**（含蓝牙必开、哈希校验、换包、卸载、故障对照） |
 | [INSTALL-WITH-AI.md](INSTALL-WITH-AI.md) | 让 AI 替你装的提示词 |
 | [AI-BRIEF.md](AI-BRIEF.md) | 给接手开发者 / AI 的硬事实与命令 |
-| [CHANGELOG.md](CHANGELOG.md) | V3.0 发布内容与迭代记录 |
+| [CHANGELOG.md](CHANGELOG.md) | V3 线发布内容与迭代记录（V3.0 / V3.3–V3.6） |
 | [VERSIONS.md](VERSIONS.md) | 分支 ↔ 版本 ↔ 内容对照 |
 | [ISSUES.md](ISSUES.md) | 已知问题与限制 |
 | [docs/01-architecture.md](docs/01-architecture.md) | 三层结构与数据流 |
@@ -190,8 +202,8 @@ python tools\deploy_v3_full.py --package packages\upstream\default-18-film.bin
 | [docs/05-upstream-looks.md](docs/05-upstream-looks.md) | 上游滤镜包移植与转换规则 |
 | [NOTICE](NOTICE) | 授权与上游归属 |
 
-**V2 的代码与文档在 `v2.0` 分支**（本仓库默认分支可能还指在那边）。
-V3 不保留 V2 的浮层代码线。
+**V2 的代码与文档在 `v2.0` 分支**。本仓库默认分支已指向 `v3.0`，
+`main` 与 `v3.0` 内容相同（都是 V3.6）。V3 不保留 V2 的浮层代码线。
 
 ---
 
@@ -199,7 +211,7 @@ V3 不保留 V2 的浮层代码线。
 
 ```
 src/         look_menu.h/.c     交互状态机（纯逻辑，主机可单测）
-             look_ui.c          浮层绘制（左侧面板、编号档位、带框控件、强度轨道）
+             look_ui.c          浮层绘制（左侧面板、编号档位、带框控件、屏幕下方强度工具条）
              manifest_parse.h   清单解析（主机与机身同一份源码）
              short_names.h      通俗简称表
              pkg_digest.h       包内容指纹
@@ -212,7 +224,7 @@ tools/       deploy_v3_full.py  一次 service 会话写完 + 权限修复 + 回
              v3_package.py      ZVLOOK01 包工具（检查 / 提取 / 打包 / 转换）
              check_layout.py    版式几何自检
 tests/       test_look_menu.c / test_pkg_digest.c / test_manifest_parse.c /
-             test_short_names.c   共 412 项主机单测
+             test_short_names.c   共 504 项主机单测
 packages/    default-18.bin     从 V2 实机验证数据提取的 18 档包
              upstream/          上游 ZV-E10-Custom-LUT 的 6 套包（转换而来）
 vendor/      zvc_fl4.ko         V2 实机验证过的内核（v1，14252 B）
@@ -272,7 +284,9 @@ gcc -std=c11 -Wall -Wextra -Werror -o /tmp/d tests/test_pkg_digest.c && /tmp/d p
 
 ## 风险，请先读完这一段
 
-* **没有已核实的救砖通道。** α7C 的 eMMC 没有验证过的恢复流程，写坏大概率返厂。
+* **救砖通道不在本仓库里，但已经有了。** 作者的免拆机教程：
+  [A7C 救砖免拆机教程（小红书）](https://xhslink.cn/o/381FbKLmyik)。
+  本仓库没有独立验证过它，动手之前请先读完那篇笔记。
 * **只在 ILCE-7C / FW 2.00 / `39119_05.2021111501` 上验证过。** 地址硬编码，
   换固件必死。**不要升 2.03。**
 * 换 `.so` 或换滤镜包**必须冷启动**（拔电池 10 秒真断电），只拨电源开关不复位 SoC。

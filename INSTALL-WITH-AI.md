@@ -54,11 +54,11 @@ harrisonzhenghanyu-web/a7c-look-picker 的 v3.0 版本装进我手上的 ILCE-7C
 ──────────────────────── 阶段 1：取仓库 + 只读校验
 - cd C:\a7c-install
 - git clone -b v3.0 https://github.com/harrisonzhenghanyu-web/a7c-look-picker
-  （仓库默认分支可能还指在 v2.0，所以用 -b v3.0；克隆后 git log -1 确认在 v3.0 线上）
+  （仓库默认分支已指向 v3.0，-b v3.0 是保险；克隆后 git log -1 确认在 v3.0 线上）
 - 读 README.md / INSTALL.md / AI-BRIEF.md，把关键约束复述给我确认一次，尤其：
   "等 30 秒–1 分钟"、"相机每次 service 会话结束就掉 USB"、"蓝牙要开着"。
 - 核对产物哈希（与 INSTALL.md 第 10 节的表比）：
-  dist/a7c-look-v3.so 13532 B md5 f84abd3f76ed2a5ac6b3f4606526648c
+  dist/a7c-look-v3.so 13532 B md5 30ed23533224204fab754bad499c327e
   dist/zvc_v3_loader.elf 5536 B md5 a685e6d092c780301126691d3fac22d3
   dist/a7c-look-guard.elf 17464 B md5 f796c88aea8b27a28d3391d15059fd1d
   packages/upstream/default-18-film.bin 38832 B md5 9f680424a77fc0099733b8392ff2ad37
