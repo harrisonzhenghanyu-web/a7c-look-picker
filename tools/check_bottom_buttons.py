@@ -4,8 +4,10 @@
 The bottom row (上页 / 下页 / 收起) is the only part of the panel that
 could not be pressed on the body so far: V3.3 drew it at y 444..478 and
 the body never reports a touch below y 441, so every press on those keys
-was swallowed before the panel could see it. V3.4 moves the row to
-y 396..440 and lifts the hit zone to y 370.
+was swallowed before the panel could see it. V3.5 draws the two page
+bars at y 376..402 and 404..430, and the V3.5 retest confirmed all
+three keys. V3.6 keeps that pager and moves the strength controls onto
+a toolbar over the live view.
 
 This tool turns the trace of the retest into one verdict, so a single
 plug-in session answers the question instead of a photo.
@@ -68,9 +70,9 @@ BOTTOM_NAME = {2: "上页", 3: "下页", 8: "收起"}
 
 # The body facts this tool checks against (see docs/04-verified.md 7.14.5).
 TOUCH_MAX_Y = 441
-# The slider sits right above the pager; a press there must still be
-# the slider, never one of the pager bars.
-TRACK_Y0, TRACK_Y1 = 362, 372
+# The slider lives over the live view in V3.6 (x 420..520, y 384..414)
+# and is read from the geometry, not from a constant here: a press on
+# it must be the slider, never one of the pager bars.
 # The lowest x the body has ever reported. Below that the panel is
 # untested, so a hit there would be a surprise, not a failure.
 LOWEST_X_SEEN = 37
@@ -189,14 +191,17 @@ def verdict(session: list[str], g: dict) -> tuple[str, list[str]]:
 
     # 3. the button target must not steal the track
     stolen = [p for p in ps
-              if TRACK_Y0 <= p["y"] < TRACK_Y1 and p["now"] in BOTTOM]
+              if g["TRACK_X0"] <= p["x"] < g["TRACK_X1"]
+              and g["TRACK_Y0"] <= p["y"] < g["TRACK_Y1"]
+              and p["now"] in BOTTOM]
     if stolen:
-        lines.append("  %d press(es) on the track (y %d..%d) would be taken "
-                     "by a bottom button  <-- the hit zone reaches too far up"
-                     % (len(stolen), TRACK_Y0, TRACK_Y1))
+        lines.append("  %d press(es) on the track (x %d..%d, y %d..%d) would be "
+                     "taken by a bottom button  <-- the hit zone reaches "
+                     "too far" % (len(stolen), g["TRACK_X0"], g["TRACK_X1"],
+                                  g["TRACK_Y0"], g["TRACK_Y1"]))
         ok = False
     else:
-        lines.append("  the track above the buttons is not taken by a "
+        lines.append("  the track over the live view is not taken by a "
                      "bottom button")
 
     # 4. information: the untested left edge
@@ -228,7 +233,7 @@ def selftest() -> int:
 
     good = ["attach looks=18"]
     for x, y, z in ((36, 390, 2), (100, 417, 3), (180, 390, 8),
-                    (100, 366, 4), (36, 120, 1)):
+                    (450, 390, 4), (36, 120, 1)):
         good.append("s=5 x=%d y=%d z0=0 z=%d sel=1 str=10 n=18" % (x, y, z))
     state, lines = verdict(good, g)
     print("synthetic PASS case: %s" % state)
@@ -267,7 +272,7 @@ def selftest() -> int:
     # must not be mistaken for another build
     swallowed = ["attach looks=18"]
     for x, y, z in ((36, 390, 2), (100, 417, 3), (180, 390, 8),
-                    (100, 366, 4), (36, 120, 1)):
+                    (450, 390, 4), (36, 120, 1)):
         swallowed.append("s=5 x=%d y=%d z0=0 z=%d sel=1 str=10 n=18"
                          % (x, y, z))
     swallowed.append("s=5 x=36 y=114 z0=0 z=0 sel=1 str=10 n=18")

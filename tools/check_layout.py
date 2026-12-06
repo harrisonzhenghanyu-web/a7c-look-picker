@@ -75,14 +75,16 @@ def main() -> int:
             "SEG_ON_X0", "SEG_ON_X1", "SEG_OFF_X0", "SEG_OFF_X1",
             "LIST_Y0", "ROW_STEP", "ROW_H", "ROW_X0", "ROW_X1", "ACCENT_W",
             "ROW_TEXT_X", "ROW_TEXT_W",
-            "STR_ROW_Y0", "STR_ROW_Y1", "MINUS_X0", "MINUS_X1",
-            "STR_LBL_X", "STR_LBL_W", "PLUS_X0", "PLUS_X1",
+            "STR_ROW_Y0", "STR_ROW_Y1", "STR_LBL_X", "STR_LBL_W",
+            "TBR_X0", "TBR_X1", "TBR_Y0", "TBR_Y1",
+            "TBR_BTN_Y0", "TBR_BTN_Y1", "TBR_MINUS_X0", "TBR_MINUS_X1",
+            "TBR_PLUS_X0", "TBR_PLUS_X1", "TBR_GLYPH_PAD",
             "TRACK_Y0", "TRACK_Y1", "TRACK_X0", "TRACK_X1", "TRACK_SEGS", "SEG_H",
             "PREV_Y0", "PREV_Y1", "PREV_X0", "PREV_X1",
             "NEXT_Y0", "NEXT_Y1", "NEXT_X0", "NEXT_X1",
             "CLOSE_X0", "CLOSE_X1", "CLOSE_Y0", "CLOSE_Y1",
-            "TRACK_HIT_Y0", "TRACK_HIT_Y1",
             "MINUS_HIT_X0", "MINUS_HIT_X1", "PLUS_HIT_X0", "PLUS_HIT_X1",
+            "TBR_HIT_X0", "TBR_HIT_X1",
             "TOUCH_SLOP", "LOOK_ROWS", "LOOK_MAX", "TOUCH_MAX_Y"]
     missing = [n for n in need if n not in d]
     if missing:
@@ -163,33 +165,59 @@ def main() -> int:
     if d["SEG_Y1"] - d["SEG_Y0"] < 24:
         errors.append("the switch is too small for a finger")
 
-    # the strength row
-    # 46 px is the width the user hit 15 times in a row in V3.2; in V3.4
-    # they were 28 px wide and the minus was never reached.
-    if d["MINUS_X1"] - d["MINUS_X0"] < 46 or d["PLUS_X1"] - d["PLUS_X0"] < 46:
-        errors.append(f"the minus/plus buttons are "
-                      f"{min(d['MINUS_X1'] - d['MINUS_X0'], d['PLUS_X1'] - d['PLUS_X0'])} "
-                      "px wide, the body needs 46")
+    # the strength value in the panel: it is a readout, not a control
     if d["STR_ROW_Y1"] - d["STR_ROW_Y0"] < 40:
         errors.append(f"the strength row is {d['STR_ROW_Y1'] - d['STR_ROW_Y0']} px "
                       "tall, too thin for a finger")
-    if d["MINUS_HIT_X1"] > d["STR_LBL_X"]:
-        errors.append("the minus target reaches into the strength label")
-    if d["STR_LBL_X"] + d["STR_LBL_W"] > d["PLUS_HIT_X0"]:
-        errors.append("the plus target reaches into the strength label")
+    if d["STR_LBL_X"] < d["INNER_X0"] or d["STR_LBL_X"] + d["STR_LBL_W"] > d["INNER_X1"]:
+        errors.append("the strength readout leaves the padded area")
     if d["STR_LBL_W"] < 80:
         errors.append("the strength label has no room for 强度 100%")
-    if d["MINUS_HIT_X0"] < d["RAIL_X0"] or d["PLUS_HIT_X1"] > d["RAIL_X1"]:
-        errors.append("a strength target leaves the panel")
 
-    # the slider: the bar under the value, and the whole box is its target
-    if d["TRACK_X0"] != d["STR_LBL_X"] or d["TRACK_X1"] != d["STR_LBL_X"] + d["STR_LBL_W"]:
-        errors.append("the slider does not fill the strength label")
-    if d["TRACK_Y0"] < d["STR_ROW_Y0"] or d["TRACK_Y1"] > d["STR_ROW_Y1"]:
-        errors.append("the slider bar has to sit inside the strength row")
-    if d["TRACK_HIT_Y0"] != d["STR_ROW_Y0"] or d["TRACK_HIT_Y1"] != d["STR_ROW_Y1"]:
-        errors.append("the slider has to answer over the whole strength row, "
-                      "otherwise a press on the value falls into a dead strip")
+    # The strength toolbar: it floats over the live view, at the lower
+    # middle of the screen, and it is the only part of the interface that
+    # does not follow the panel.
+    #
+    # 46 px is the width the user hit 15 times in a row in V3.2; in V3.4
+    # the buttons were 28 px wide and the minus was never reached.
+    if (d["TBR_MINUS_X1"] - d["TBR_MINUS_X0"] < 46
+            or d["TBR_PLUS_X1"] - d["TBR_PLUS_X0"] < 46):
+        errors.append(f"the minus/plus buttons are "
+                      f"{min(d['TBR_MINUS_X1'] - d['TBR_MINUS_X0'], d['TBR_PLUS_X1'] - d['TBR_PLUS_X0'])} "
+                      "px wide, the body needs 46")
+    if d["TBR_HIT_X0"] < d["RAIL_X1"]:
+        errors.append("the toolbar reaches into the panel")
+    if d["TBR_X0"] < 0 or d["TBR_X1"] > FRAME_W:
+        errors.append("the toolbar leaves the frame")
+    if d["TBR_Y0"] < 0 or d["TBR_Y1"] > d["TOUCH_MAX_Y"]:
+        errors.append(f"the toolbar runs from y {d['TBR_Y0']} to {d['TBR_Y1']}, "
+                      f"but the body stops reporting touches at y {d['TOUCH_MAX_Y']}")
+    # The body reports up to 26 px above the aim near the bottom of the
+    # screen, so the band has to take that error on both sides of the
+    # glyph.
+    glyph_y = (d["TBR_BTN_Y0"] + d["TBR_BTN_Y1"]) // 2
+    if (glyph_y - d["TBR_Y0"] < SLOP_Y_BOTTOM
+            or d["TBR_Y1"] - glyph_y < SLOP_Y_BOTTOM):
+        errors.append(f"the toolbar band {d['TBR_Y0']}-{d['TBR_Y1']} is too thin "
+                      f"for the {SLOP_Y_BOTTOM} px the finger loses at the bottom")
+    # The minus target has to reach up to the slider: a contact that lands
+    # to the right of the button has to decrement, not jump the value to
+    # the far end of the slider.
+    if d["MINUS_HIT_X1"] != d["TRACK_X0"]:
+        errors.append("the minus target has to reach up to the slider")
+    if d["PLUS_HIT_X0"] != d["TRACK_X1"]:
+        errors.append("there must be no dead strip between the slider and the plus")
+    if d["MINUS_HIT_X0"] > d["TBR_MINUS_X0"]:
+        errors.append("the minus target does not reach left of the button")
+    if d["PLUS_HIT_X1"] < d["TBR_PLUS_X1"]:
+        errors.append("the plus target does not reach right of the button")
+    # the slider: ten cells, inside the toolbar
+    if d["TRACK_X0"] < d["TBR_X0"] or d["TRACK_X1"] > d["TBR_X1"]:
+        errors.append("the slider leaves the toolbar")
+    if d["TRACK_Y0"] < d["TBR_Y0"] or d["TRACK_Y1"] > d["TBR_Y1"]:
+        errors.append("the slider leaves the toolbar")
+    if d["TBR_MINUS_X1"] > d["TRACK_X0"] or d["TBR_PLUS_X0"] < d["TRACK_X1"]:
+        errors.append("the slider overlaps one of the buttons")
     seg_w = (d["TRACK_X1"] - d["TRACK_X0"]) / d["TRACK_SEGS"]
     if seg_w < 10:
         errors.append(f"a step of the slider is {seg_w:.1f} px, the body needs 10")
@@ -254,10 +282,13 @@ def main() -> int:
           f"{d['SEG_W']} px per segment")
     print(f"  rows        {d['LOOK_ROWS']} visible, {d['ROW_H']} px tall, "
           f"step {d['ROW_STEP']} px, list {d['LIST_Y0']}..{list_end}")
-    print(f"  strength    row {d['STR_ROW_Y0']}..{d['STR_ROW_Y1']}, "
-          f"minus {d['MINUS_X0']}..{d['MINUS_X1']}, "
+    print(f"  strength    value in the panel {d['STR_ROW_Y0']}..{d['STR_ROW_Y1']} "
+          f"(x {d['STR_LBL_X']}..{d['STR_LBL_X'] + d['STR_LBL_W']})")
+    print(f"  toolbar     x {d['TBR_X0']}..{d['TBR_X1']}, "
+          f"y {d['TBR_Y0']}..{d['TBR_Y1']}, "
+          f"minus {d['TBR_MINUS_X0']}..{d['TBR_MINUS_X1']}, "
           f"slider {d['TRACK_X0']}..{d['TRACK_X1']} ({d['TRACK_SEGS']} steps of "
-          f"{seg_w:.1f} px)")
+          f"{seg_w:.1f} px), plus {d['TBR_PLUS_X0']}..{d['TBR_PLUS_X1']}")
     print(f"  pager       上页 {d['PREV_Y0']}..{d['PREV_Y1']} "
           f"(x {d['PREV_X0']}..{d['PREV_X1']}), "
           f"下页 {d['NEXT_Y0']}..{d['NEXT_Y1']} "

@@ -13,44 +13,42 @@
 #ifndef A7C_LOOK_MENU_H
 #define A7C_LOOK_MENU_H
 
-/* V3.5 picker: state machine + panel geometry.
+/* V3.6 picker: state machine + panel geometry.
  *
  * Pure logic, no camera symbols: the same file compiles on the host so the
  * interaction rules can be exercised without a camera.
  *
- * V3.5 changes the bottom of the panel and nothing else.
+ * V3.6 moves the strength controls out of the panel and onto the live view.
  *
- * The body told us why the two controls the user could not reach - the
- * previous-page button and the strength minus - were the two controls that
- * sat at the far left of the panel, at x 4..69 and x 4..32:
+ * The minus button was the last control the user could not reach, and the
+ * touch log says why:
  *
- *   - the finger lands 10 to 30 px to the right of the spot it was aimed
- *     at (measured on 41 presses of a real session: the contact for the
- *     same button scattered over 40 px), so a control that starts at the
- *     edge of the screen is the hardest one to hit;
- *   - the user aims at the *text* of a button, and the text of a button
- *     that is 4 px from the edge of the screen is 30 px from the middle
- *     of the panel, where the finger lands 30 px further right - on the
- *     button next to it. That is exactly what the log shows: six presses
- *     meant for the previous page all landed on the next page.
+ *   - it sat at x 4..32, the far left of the screen, and the finger lands
+ *     10 to 30 px to the right of the spot it was aimed at (the contact of
+ *     one button scatters over 40 px);
+ *   - the value next to it showed "100%", so a press that overshot the
+ *     button looked like a press on the number - and the number did
+ *     nothing.
  *
- * So V3.5 puts the two page buttons back into the shape the user knew
- * from V3.2 - wide bars, one above the other, both spanning the panel -
- * and gives the strength row three big targets instead of two small ones
- * and a thin slider:
+ * On V3.2 the same button floated over the live view at x 350..396 - the
+ * middle of the screen - and the user hit it 15 times in a row. So the
+ * controls go back there: a toolbar at the lower middle of the screen
+ * with the minus, the slider and the plus. The panel keeps the value.
  *
- *   - the previous-page bar spans the whole panel, so no aim can miss it;
- *   - the next-page bar sits under it, the row decides which one is meant;
- *   - the close button keeps its place at the bottom right, where the
- *     user already hits it every time;
- *   - the strength row is 42 px tall: the minus and the plus are 46 px
- *     wide (the size that worked in V3.2, where the user hit the minus
- *     15 times in a row), and the slider in between answers over the whole
- *     box, so a press on the value sets the strength instead of falling
- *     into a dead strip.
+ * V3.5 had already fixed the pager the same way, and the body confirms it:
+ * the previous-page button went from 0 hits to 2 hits, the next-page from
+ * 6 to 6, the close button from 3 to 1.
  *
- * Every coordinate is derived from RAIL_X0 / RAIL_X1, so putting the panel
- * back on the right is three constants.
+ * The retest of V3.5 also found a second cause, a bug and not a geometry:
+ * while a press on the slider lasted more than one frame, the body
+ * reported a mouse position outside the slider, and the drag branch
+ * clamped it to the far left - the strength was pinned at 10% and the
+ * minus button had nothing left to do. A drag therefore only counts
+ * while the finger is near the slider (look_v3_drag).
+ *
+ * Every coordinate of the PANEL is derived from RAIL_X0 / RAIL_X1, so
+ * putting the panel back on the right is three constants. The toolbar is
+ * the one exception: it floats over the live view and does not move.
  */
 
 #define LOOK_MAX      18
@@ -125,44 +123,59 @@
 #define ROW_TEXT_X (ROW_X0 + 20)
 #define ROW_TEXT_W (ROW_X1 - ROW_TEXT_X - 4)
 
-/* Strength: one row of 42 px - "-" / the value on a slider / "+".
- *
- * The minus and the plus are 46 px wide: that is the width the user hit
- * 15 times in a row in V3.2, where the bar floated over the live view.
- * In V3.4 they were 28 px wide and the user never reached the minus.
- *
- * The slider answers over the whole box, the value included: a press on
- * the value sets the strength from the x it landed on. A press that falls
- * into the space between the two buttons would be a press that does
- * nothing at all, and that is what the user complained about. */
+/* The strength value stays in the panel: it is the state, not a control,
+ * and the eye is already trained to look for it here. */
 #define STR_ROW_Y0 332
 #define STR_ROW_Y1 374
-#define MINUS_X0 (INNER_X0)
-#define MINUS_X1 (INNER_X0 + 46)
-#define STR_LBL_X (MINUS_X1 + 8)
-#define STR_LBL_W 104
-#define PLUS_X0  (INNER_X1 - 46)
-#define PLUS_X1  (INNER_X1)
+#define STR_LBL_X (INNER_X0)
+#define STR_LBL_W (INNER_X1 - INNER_X0)
 
-/* the slider bar under the value: ten little cells, so the steps of the
- * finger are visible */
-#define TRACK_X0 (STR_LBL_X)
-#define TRACK_X1 (STR_LBL_X + STR_LBL_W)
-#define TRACK_Y0 362
-#define TRACK_Y1 372
+/* The strength toolbar: the minus, the slider and the plus, floating over
+ * the live view at the lower middle of the screen.
+ *
+ * This is where the same controls lived in V3.2, and the user hit the
+ * minus 15 times in a row there - at x 350..396, the middle of the
+ * screen, far away from the edge where the contact of a button
+ * scatters over 40 px. The minus keeps that position in V3.6.
+ *
+ * The bar sits higher than in V3.2 (y 368..430 instead of 420..472),
+ * because the body does not report touches below y 441: in V3.2 only
+ * the upper third of the bar was reachable and the rest was a picture.
+ *
+ * The toolbar is not derived from RAIL_X0 / RAIL_X1: it floats over the
+ * live view, and it stays where it is when the panel moves to the
+ * right. */
+#define TBR_X0 342
+#define TBR_X1 590
+#define TBR_Y0 368
+#define TBR_Y1 430
+/* the minus and the plus are boxes inside the bar */
+#define TBR_BTN_Y0 378
+#define TBR_BTN_Y1 420
+#define TBR_MINUS_X0 350
+#define TBR_MINUS_X1 396
+#define TBR_PLUS_X0 534
+#define TBR_PLUS_X1 580
+/* the glyph of the two buttons sits in the middle of its box: a single
+ * character in a 46 px box would hang at the left edge otherwise */
+#define TBR_GLYPH_PAD 19
+
+/* the slider between them: ten little cells, so the steps of the finger
+ * are visible */
+#define TRACK_X0 420
+#define TRACK_X1 520
+#define TRACK_Y0 384
+#define TRACK_Y1 414
 #define TRACK_SEGS 10
 #define SEG_H     10
-/* the slider answers over the whole box, not only over the bar */
-#define TRACK_HIT_Y0 (STR_ROW_Y0)
-#define TRACK_HIT_Y1 (STR_ROW_Y1)
 
 /* The pager at the bottom: 上页 / 下页 / 收起.
  *
  * The two page buttons are bars, one above the other, and both span the
  * panel. Side by side they were 65 px wide, and the finger that misses
- * one of them lands on the other - that is what the log of the last
- * session shows. Stacked, the aim does not have to be right in x: the
- * row alone decides which one is meant.
+ * one of them lands on the other - that is what the log of V3.4 shows.
+ * Stacked, the aim does not have to be right in x: the row decides which
+ * one is meant.
  *
  * The close button keeps the bottom right corner, the place where the
  * user already hits it. */
@@ -200,11 +213,24 @@
  * control was never reached. */
 #define TOUCH_SLOP 16
 
-/* The minus and the plus take the space between them and the slider. */
-#define MINUS_HIT_X0 (INNER_X0)
-#define MINUS_HIT_X1 (STR_LBL_X)
-#define PLUS_HIT_X0  (STR_LBL_X + STR_LBL_W)
-#define PLUS_HIT_X1  (INNER_X1)
+/* The touch targets of the toolbar.
+ *
+ * The contact of one button scatters over 40 px, so the minus takes a
+ * target that is much wider than its box: 24 px to the left, and up to
+ * the slider on the right. A press that overshoots the button therefore
+ * still lands on the minus instead of on the slider - which would jump
+ * the value to the far end.
+ *
+ * The slider takes exactly what it shows and the plus takes the rest:
+ * there is no dead strip between the three controls. */
+#define MINUS_HIT_X0 (TBR_MINUS_X0 - 24)
+#define MINUS_HIT_X1 (TRACK_X0)
+#define PLUS_HIT_X0  (TRACK_X1)
+#define PLUS_HIT_X1  (TBR_PLUS_X1 + TOUCH_SLOP)
+/* the whole toolbar, so a press next to a control still reaches the
+ * toolbar and not the live view */
+#define TBR_HIT_X0 (MINUS_HIT_X0)
+#define TBR_HIT_X1 (PLUS_HIT_X1)
 
 enum look_zone {
     LZ_NONE = 0,

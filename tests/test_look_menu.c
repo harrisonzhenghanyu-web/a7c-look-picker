@@ -73,16 +73,15 @@ int main(void) {
     CHECK(ROW_STEP == 44, "the row step is the 44 px the finger can hit");
     CHECK(LIST_Y0 + LOOK_ROWS * ROW_STEP <= STR_ROW_Y0,
           "the list must not run into the strength row");
-    CHECK(TRACK_Y1 <= PREV_Y0, "the track must not reach into the pager");
     CHECK(NEXT_Y1 <= 480, "the pager must stay inside the frame");
     CHECK(NEXT_Y1 <= TOUCH_MAX_Y,
           "the pager must stay above the line where the body stops "
           "reporting touches");
     CHECK(ROW_TEXT_X + ROW_TEXT_W <= ROW_X1,
           "the name of a look has to fit into its row");
-    CHECK(STR_LBL_X >= MINUS_HIT_X1, "the minus target must not reach the label");
-    CHECK(STR_LBL_X + STR_LBL_W <= PLUS_HIT_X0,
-          "the plus target must not reach the label");
+    CHECK(STR_LBL_X + STR_LBL_W <= RAIL_X1,
+          "the strength readout has to stay inside the panel");
+    CHECK(TRACK_X0 >= RAIL_X1, "the slider must stay outside the panel");
     /* The finger lands up to 12 px above the spot it was aimed at in the
      * bottom row of the panel (measured on 41 presses of a real session).
      * A pager band therefore has to be that tall: the error is absorbed
@@ -95,6 +94,38 @@ int main(void) {
      * finger lands 30 px to the right of the text. */
     CHECK(PREV_X1 - PREV_X0 >= 120, "the previous-page bar is too narrow");
     CHECK(NEXT_X1 - NEXT_X0 >= 120, "the next-page bar is too narrow");
+
+    /* --- the strength toolbar (V3.6) --------------------------------- */
+    /* The toolbar floats over the live view, at the lower middle of the
+     * screen: the minus, the slider and the plus. It is the only part of
+     * the interface that does not follow the panel. */
+    CHECK(TBR_HIT_X0 >= RAIL_X1, "the toolbar must stay clear of the panel");
+    CHECK(TBR_X1 <= 640, "the toolbar must stay inside the frame");
+    CHECK(TBR_Y1 <= TOUCH_MAX_Y,
+          "the toolbar must stay above the line where the body stops "
+          "reporting touches");
+    /* The body reports up to 26 px above the aim near the bottom of the
+     * screen, so the band around the glyph has to be at least that big
+     * on both sides. */
+    CHECK(TBR_Y1 - TBR_Y0 >= 52, "the toolbar band is too thin for the "
+          "26 px the finger loses at the bottom of the screen");
+    /* The minus and the plus are 46 px wide: the width that worked in
+     * V3.2, where the user hit the minus 15 times in a row. */
+    CHECK(TBR_MINUS_X1 - TBR_MINUS_X0 >= 46, "the minus button is too narrow");
+    CHECK(TBR_PLUS_X1 - TBR_PLUS_X0 >= 46, "the plus button is too narrow");
+    /* The minus target reaches up to the slider: a contact that lands to
+     * the right of the button has to decrement, not jump the value to
+     * the far end of the slider. */
+    CHECK(MINUS_HIT_X1 == TRACK_X0,
+          "the minus target has to reach the slider");
+    CHECK(PLUS_HIT_X0 == TRACK_X1,
+          "there must be no dead strip between the slider and the plus");
+    CHECK(MINUS_HIT_X0 <= TBR_MINUS_X0 - 16,
+          "the minus target has to reach 16 px left of the button");
+    /* The glyph sits in the middle of its box: that is the point the
+     * finger is aimed at. */
+    CHECK(TBR_MINUS_X0 + TBR_GLYPH_PAD + 4 == (TBR_MINUS_X0 + TBR_MINUS_X1) / 2,
+          "the glyph of the minus has to sit in the middle of its box");
 
     /* --- init --------------------------------------------------------- */
     look_v3_init(&m, 18);
@@ -261,13 +292,20 @@ int main(void) {
     change = tap(&m, RAIL_X1 + 2, TRACK_Y0 + 4);
     CHECK((change & LOOK_STRENGTH) == 0,
           "a tap just past the panel must not change the strength");
+    /* The toolbar belongs to the panel: when the picker is closed the
+     * live view belongs to the camera again. */
+    look_v3_init(&m, 18);
+    m.visible = 0;
+    change = tap(&m, TBR_MINUS_X0 + 4, TBR_BTN_Y0 + 4);
+    CHECK((change & LOOK_STRENGTH) == 0,
+          "the toolbar must not answer while the picker is closed");
 
     /* --- strength ------------------------------------------------------ */
     look_v3_init(&m, 18);
     m.visible = 1;
     look_v3_touch(&m, 0, 0, 0);
     tap(&m, PANEL_X, row_y(0));                       /* slot 1 */
-    change = tap(&m, PLUS_X0 + 4, STR_ROW_Y0 + 4);    /* plus button */
+    change = tap(&m, TBR_PLUS_X0 + 4, TBR_BTN_Y0 + 4); /* plus button */
     CHECK((change & LOOK_STRENGTH) == 0, "plus at the top is clamped");
     CHECK(look_v3_strength(&m) == LOOK_STR_MAX, "strength stays at 100%%");
 
@@ -275,9 +313,20 @@ int main(void) {
     m.visible = 1;
     look_v3_touch(&m, 0, 0, 0);
     tap(&m, PANEL_X, row_y(0));
-    change = tap(&m, MINUS_X0 + 4, STR_ROW_Y0 + 4);  /* minus button */
+    change = tap(&m, TBR_MINUS_X0 + 4, TBR_BTN_Y0 + 4); /* minus button */
     CHECK((change & LOOK_STRENGTH) != 0, "minus changes the strength");
     CHECK(look_v3_strength(&m) == LOOK_STR_MAX - 1, "strength is 90%%");
+
+    /* The value in the panel is a readout now, not a control: a press on
+     * it must not change anything. */
+    look_v3_init(&m, 18);
+    m.visible = 1;
+    look_v3_touch(&m, 0, 0, 0);
+    tap(&m, PANEL_X, row_y(0));
+    change = tap(&m, STR_LBL_X + 30, STR_ROW_Y0 + 4);
+    CHECK((change & LOOK_STRENGTH) == 0,
+          "a press on the value must not change the strength");
+    CHECK(look_v3_strength(&m) == LOOK_STR_MAX, "the strength is untouched");
 
     /* the slider maps x to a step */
     CHECK(look_v3_strength_from_x(TRACK_X0) == LOOK_STR_MIN, "left end is 10%%");
@@ -300,12 +349,37 @@ int main(void) {
           look_v3_strength(&m));
     look_v3_touch(&m, 0, TRACK_X1 - 10, TRACK_Y0 + 4);
 
+    /* The bug of the V3.5 retest: while a press on the slider lasted
+     * more than one frame, the body reported a mouse position outside
+     * the slider, and the drag clamped it to the far end. The strength
+     * was pinned at 10% and the minus button had nothing left to do. A
+     * position that is not near the slider has to be ignored. */
+    look_v3_init(&m, 18);
+    m.visible = 1;
+    look_v3_touch(&m, 0, 0, 0);
+    tap(&m, PANEL_X, row_y(0));
+    look_v3_touch(&m, 1, TRACK_X0 + 20, TRACK_Y0 + 4);
+    int before = look_v3_strength(&m);
+    change = look_v3_drag(&m, 37);
+    CHECK((change & LOOK_STRENGTH) == 0,
+          "a position far away from the slider must be ignored");
+    CHECK(look_v3_strength(&m) == before,
+          "the strength must not jump to the far end, got %d",
+          look_v3_strength(&m));
+    /* a position that is still close to the slider is taken and clamped */
+    change = look_v3_drag(&m, TRACK_X0 - TOUCH_SLOP);
+    CHECK((change & LOOK_STRENGTH) != 0,
+          "a position just left of the slider is clamped to its left end");
+    CHECK(look_v3_strength(&m) == LOOK_STR_MIN, "clamped to 10%%, got %d",
+          look_v3_strength(&m));
+    look_v3_touch(&m, 0, TRACK_X0 - TOUCH_SLOP, TRACK_Y0 + 4);
+
     /* strength is remembered per look */
     look_v3_init(&m, 18);
     m.visible = 1;
     look_v3_touch(&m, 0, 0, 0);
     tap(&m, PANEL_X, row_y(0));
-    tap(&m, MINUS_X0 + 4, STR_ROW_Y0 + 4);          /* slot 1 down to 90% */
+    tap(&m, TBR_MINUS_X0 + 4, TBR_BTN_Y0 + 4);      /* slot 1 down to 90% */
     tap(&m, PANEL_X, row_y(1));                       /* slot 2 */
     CHECK(look_v3_strength(&m) == LOOK_STR_MAX, "slot 2 starts at 100%%");
     tap(&m, PANEL_X, row_y(0));                       /* back to slot 1 */
@@ -354,35 +428,34 @@ int main(void) {
         CHECK(m.zone == LZ_CLOSE,
               "a press 12 px above the aim must reach the close button, zone %d",
               m.zone);
-        /* the contact landed 8 px to the left of the plus button */
+        /* the contact landed at the left edge of the plus target */
         look_v3_init(&m, 18);
         m.visible = 1;
         look_v3_arm(&m);
-        look_v3_touch(&m, 1, PLUS_HIT_X0, STR_ROW_Y0 + 4);
+        look_v3_touch(&m, 1, PLUS_HIT_X0, TBR_BTN_Y0 + 4);
         CHECK(m.zone == LZ_PLUS,
               "a press at the left edge of the plus target must reach it, zone %d",
               m.zone);
-        /* and 8 px to the right of the minus button */
+        /* and at the right edge of the minus target */
         look_v3_init(&m, 18);
         m.visible = 1;
         look_v3_arm(&m);
-        look_v3_touch(&m, 1, MINUS_HIT_X1 - 1, STR_ROW_Y0 + 4);
+        look_v3_touch(&m, 1, MINUS_HIT_X1 - 1, TBR_BTN_Y0 + 4);
         CHECK(m.zone == LZ_MINUS,
               "a press at the right edge of the minus target must reach it, zone %d",
               m.zone);
         /* The minus and the plus are 46 px wide - the width that worked
          * in V3.2, where the user hit the minus 15 times in a row. */
-        CHECK(MINUS_X1 - MINUS_X0 >= 46, "the minus button is too narrow");
-        CHECK(PLUS_X1 - PLUS_X0 >= 46, "the plus button is too narrow");
+        CHECK(TBR_MINUS_X1 - TBR_MINUS_X0 >= 46, "the minus button is too narrow");
+        CHECK(TBR_PLUS_X1 - TBR_PLUS_X0 >= 46, "the plus button is too narrow");
         CHECK(STR_ROW_Y1 - STR_ROW_Y0 >= 40, "the strength row is too thin");
-        /* The slider answers over the whole box: a press on the value
-         * sets the strength, nothing in the strength row is dead. */
+        /* The value in the panel is a readout: it must not answer. */
         look_v3_init(&m, 18);
         m.visible = 1;
         look_v3_arm(&m);
         look_v3_touch(&m, 1, STR_LBL_X + 30, STR_ROW_Y0 + 4);
-        CHECK(m.zone == LZ_TRACK,
-              "a press on the value reaches the slider, zone %d", m.zone);
+        CHECK(m.zone == LZ_NONE,
+              "a press on the value reaches no control, zone %d", m.zone);
         /* a row press landed anywhere inside the 44 px band */
         look_v3_init(&m, 18);
         m.visible = 1;
@@ -391,6 +464,39 @@ int main(void) {
         CHECK(m.zone == LZ_ROW && m.zone_row == 0,
               "a press at the bottom of the band still hits its row, zone %d row %d",
               m.zone, m.zone_row);
+    }
+
+    /* --- the toolbar takes the aim the finger really has --------------- */
+    /* The contact of one button scatters over 40 px, and near the
+     * bottom of the screen it comes back up to 26 px above the aim.
+     * The minus has to take that whole envelope: it is the control the
+     * user could not reach, and the toolbar is the one place on the
+     * screen where the finger is least likely to drift - in the middle
+     * of the frame, far away from the edge.
+     *
+     * The glyph of the minus sits in the middle of its box, so that is
+     * the point the finger is aimed at. */
+    {
+        int gx = TBR_MINUS_X0 + TBR_GLYPH_PAD + 4;   /* the glyph */
+        int gy = (TBR_BTN_Y0 + TBR_BTN_Y1) / 2;
+        for (int dx = -40; dx <= 40; dx += 4) {
+            look_v3_init(&m, 18);
+            m.visible = 1;
+            look_v3_arm(&m);
+            look_v3_touch(&m, 1, gx + dx, gy);
+            CHECK(m.zone == LZ_MINUS,
+                  "the minus has to take the aim at x=%d, zone %d",
+                  gx + dx, m.zone);
+        }
+        for (int dy = -26; dy <= 26; dy += 2) {
+            look_v3_init(&m, 18);
+            m.visible = 1;
+            look_v3_arm(&m);
+            look_v3_touch(&m, 1, gx, gy + dy);
+            CHECK(m.zone == LZ_MINUS,
+                  "the minus has to take the aim at y=%d, zone %d",
+                  gy + dy, m.zone);
+        }
     }
 
     /* --- MENU long press ----------------------------------------------- */

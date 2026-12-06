@@ -1,8 +1,9 @@
 /* a7c-look-v3.so - on-camera LOOK picker for ILCE-7C FW 2.00.
  *
- * V3 overlay: a translucent rail on the right 38% of the frame, the live view
- * keeps the left 62% untouched. One switch turns the look off, every look
- * carries its own strength.
+ * V3 overlay: a translucent rail on the left 35% of the frame, the live view
+ * keeps the right 65% untouched. One switch turns the look off, every look
+ * carries its own strength. The strength controls float over the live view
+ * at the lower middle of the screen.
  *
  * The look list is not compiled into this module any more: the catalogue is
  * loaded on the camera by zvc_v3_loader from an external package, which also
@@ -119,7 +120,7 @@ static struct {
     void *row_box[LOOK_ROWS];
     void *row_accent[LOOK_ROWS];
     void *seg_on, *seg_off;
-    void *str_box, *minus_btn, *plus_btn;
+    void *str_box, *tbr_box, *minus_btn, *plus_btn;
     void *segs[TRACK_SEGS];
     void *prev_btn, *next_btn, *close_btn;
     void *labels[LOOK_ROWS + 10];
@@ -374,7 +375,13 @@ static const unsigned char C_SEG_ON_EDGE[4]   = {255, 178, 96, 255};
 static const unsigned char C_SEG_OFF[4]       = {92, 52, 22, 238};
 static const unsigned char C_SEG_OFF_EDGE[4]  = {234, 106, 28, 200};
 static const unsigned char C_STR[4]           = {22, 27, 37, 190};
-static const unsigned char C_STR_EDGE[4]      = {80, 94, 118, 120};
+/* The strength field in the panel is a readout, not a control: its
+ * frame is dimmer than the frame of a button, so that it does not look
+ * like a button that answers. */
+static const unsigned char C_STR_EDGE[4]      = {70, 82, 102, 100};
+/* the toolbar that floats over the live view */
+static const unsigned char C_TBR[4]           = {14, 18, 26, 196};
+static const unsigned char C_TBR_EDGE[4]      = {104, 120, 148, 140};
 static const unsigned char C_TRACK_ON[4]      = {234, 106, 28, 255};
 static const unsigned char C_TRACK_ON_EDGE[4] = {255, 178, 96, 255};
 static const unsigned char C_TRACK_OFF[4]     = {38, 46, 60, 210};
@@ -502,29 +509,40 @@ static void draw(void) {
         ui.set_text(ui.labels[LBL_ROW0 + row], ui.texts[LBL_ROW0 + row]);
     }
 
-    /* strength: "-" / "强度 N%" / "+", and the full width track under it */
-    place(ui.minus_btn, 0, MINUS_X0, STR_ROW_Y0, MINUS_X1 - MINUS_X0,
-          STR_ROW_Y1 - STR_ROW_Y0);
-    style(ui.minus_btn, m->zone == LZ_MINUS ? C_BTN_DOWN : C_BOX,
-          m->zone == LZ_MINUS ? C_BTN_DOWN_EDGE : C_BOX_EDGE);
-    place(ui.labels[LBL_MINUS], 1, MINUS_X0 + LABEL_PAD, STR_ROW_Y0,
-          MINUS_X1 - MINUS_X0 - LABEL_PAD, STR_ROW_Y1 - STR_ROW_Y0);
-    ui.set_text(ui.labels[LBL_MINUS], "-");
-
+    /* The strength value stays in the panel: it is the state, not a
+     * control, and the eye is already trained to look for it here. */
     snprintf(ui.texts[LBL_STR], sizeof ui.texts[LBL_STR], "强度 %d%%",
              strength * 10);
     place(ui.str_box, 0, STR_LBL_X, STR_ROW_Y0, STR_LBL_W, STR_ROW_Y1 - STR_ROW_Y0);
     style(ui.str_box, C_STR, C_STR_EDGE);
-    place(ui.labels[LBL_STR], 1, STR_LBL_X + LABEL_PAD, STR_ROW_Y0 + 2,
-          STR_LBL_W - LABEL_PAD, 24);
+    place(ui.labels[LBL_STR], 1, STR_LBL_X + LABEL_PAD, STR_ROW_Y0,
+          STR_LBL_W - LABEL_PAD, STR_ROW_Y1 - STR_ROW_Y0);
     ui.set_text(ui.labels[LBL_STR], ui.texts[LBL_STR]);
 
-    place(ui.plus_btn, 0, PLUS_X0, STR_ROW_Y0, PLUS_X1 - PLUS_X0,
-          STR_ROW_Y1 - STR_ROW_Y0);
+    /* The strength toolbar, floating over the live view at the lower
+     * middle of the screen: the minus, the slider and the plus.
+     *
+     * This is where the same controls lived in V3.2, and the user hit
+     * the minus 15 times in a row there. */
+    place(ui.tbr_box, 0, TBR_X0, TBR_Y0, TBR_X1 - TBR_X0, TBR_Y1 - TBR_Y0);
+    style(ui.tbr_box, C_TBR, C_TBR_EDGE);
+
+    place(ui.minus_btn, 0, TBR_MINUS_X0, TBR_BTN_Y0,
+          TBR_MINUS_X1 - TBR_MINUS_X0, TBR_BTN_Y1 - TBR_BTN_Y0);
+    style(ui.minus_btn, m->zone == LZ_MINUS ? C_BTN_DOWN : C_BOX,
+          m->zone == LZ_MINUS ? C_BTN_DOWN_EDGE : C_BOX_EDGE);
+    place(ui.labels[LBL_MINUS], 1, TBR_MINUS_X0 + TBR_GLYPH_PAD, TBR_BTN_Y0,
+          TBR_MINUS_X1 - TBR_MINUS_X0 - TBR_GLYPH_PAD,
+          TBR_BTN_Y1 - TBR_BTN_Y0);
+    ui.set_text(ui.labels[LBL_MINUS], "-");
+
+    place(ui.plus_btn, 0, TBR_PLUS_X0, TBR_BTN_Y0,
+          TBR_PLUS_X1 - TBR_PLUS_X0, TBR_BTN_Y1 - TBR_BTN_Y0);
     style(ui.plus_btn, m->zone == LZ_PLUS ? C_BTN_DOWN : C_BOX,
           m->zone == LZ_PLUS ? C_BTN_DOWN_EDGE : C_BOX_EDGE);
-    place(ui.labels[LBL_PLUS], 1, PLUS_X0 + LABEL_PAD, STR_ROW_Y0,
-          PLUS_X1 - PLUS_X0 - LABEL_PAD, STR_ROW_Y1 - STR_ROW_Y0);
+    place(ui.labels[LBL_PLUS], 1, TBR_PLUS_X0 + TBR_GLYPH_PAD, TBR_BTN_Y0,
+          TBR_PLUS_X1 - TBR_PLUS_X0 - TBR_GLYPH_PAD,
+          TBR_BTN_Y1 - TBR_BTN_Y0);
     ui.set_text(ui.labels[LBL_PLUS], "+");
 
     /* the track: ten little boxes, so the steps of the finger are visible */
@@ -659,6 +677,7 @@ int a7c_look_attach_v1(void *system, unsigned tid) {
     ui.seg_on = make(0, 0);
     ui.seg_off = make(0, 0);
     ui.str_box = make(0, 0);
+    ui.tbr_box = make(0, 0);
     ui.minus_btn = make(0, 0);
     ui.plus_btn = make(0, 0);
     for (int i = 0; i < TRACK_SEGS; i++) ui.segs[i] = make(0, 0);
@@ -666,7 +685,7 @@ int a7c_look_attach_v1(void *system, unsigned tid) {
     ui.next_btn = make(0, 0);
     ui.close_btn = make(0, 0);
     if (!ui.rail || !ui.rail_edge || !ui.seg_on || !ui.seg_off ||
-        !ui.str_box || !ui.minus_btn || !ui.plus_btn ||
+        !ui.str_box || !ui.tbr_box || !ui.minus_btn || !ui.plus_btn ||
         !ui.prev_btn || !ui.next_btn || !ui.close_btn) return -5;
     for (int i = 0; i < LOOK_ROWS; i++)
         if (!ui.row_box[i] || !ui.row_accent[i]) return -5;

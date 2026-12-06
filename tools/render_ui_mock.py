@@ -262,19 +262,27 @@ def main() -> int:
             name_txt = shorts.get(looks[index][0], looks[index][1])
             text(img, (d["ROW_TEXT_X"], y + row_dy), f"{index + 1} {name_txt}", F)
 
-        # strength: the minus button, the value and the plus button
-        for x0, x1, label in ((d["MINUS_X0"], d["MINUS_X1"], "-"),
-                              (d["PLUS_X0"], d["PLUS_X1"], "+")):
-            box = (x0, d["STR_ROW_Y0"], x1, d["STR_ROW_Y1"])
-            blend(img, box, pal["BOX"])
-            frame(img, box, pal["BOX_EDGE"])
-            text(img, (x0 + d["LABEL_PAD"], d["STR_ROW_Y0"] + 1), label, F)
+        # the strength value stays in the panel: it is a readout
         box = (d["STR_LBL_X"], d["STR_ROW_Y0"], d["STR_LBL_X"] + d["STR_LBL_W"],
                d["STR_ROW_Y1"])
         blend(img, box, pal["STR"])
         frame(img, box, pal["STR_EDGE"])
         label = f"强度 {strength * 10}%"
         text(img, (d["STR_LBL_X"] + d["LABEL_PAD"], d["STR_ROW_Y0"] + 3), label, F)
+
+        # the strength toolbar, floating over the live view at the lower
+        # middle of the screen: the minus, the slider and the plus
+        box = (d["TBR_X0"], d["TBR_Y0"], d["TBR_X1"], d["TBR_Y1"])
+        blend(img, box, pal["TBR"])
+        frame(img, box, pal["TBR_EDGE"])
+        for x0, x1, glyph in ((d["TBR_MINUS_X0"], d["TBR_MINUS_X1"], "-"),
+                              (d["TBR_PLUS_X0"], d["TBR_PLUS_X1"], "+")):
+            box = (x0, d["TBR_BTN_Y0"], x1, d["TBR_BTN_Y1"])
+            blend(img, box, pal["BOX"])
+            frame(img, box, pal["BOX_EDGE"])
+            text(img, (x0 + d["TBR_GLYPH_PAD"],
+                       d["TBR_BTN_Y0"] + (d["TBR_BTN_Y1"] - d["TBR_BTN_Y0"] - 24) // 2),
+                 glyph, F)
 
         # the track: ten little boxes, so the steps are visible
         span = d["TRACK_X1"] - d["TRACK_X0"]
@@ -336,10 +344,13 @@ def main() -> int:
             box(d["ROW_X0"], d["LIST_Y0"], d["ROW_X1"],
                 d["LIST_Y0"] + (rows - 1) * d["ROW_STEP"] + d["ROW_H"],
                 f"列表 {rows} 行 × {d['ROW_H']} px", chip_y=190)
-            box(d["MINUS_X0"], d["STR_ROW_Y0"], d["PLUS_X1"], d["STR_ROW_Y1"],
-                "强度行", x_right=live_x - 150, chip_y=336)
-            box(d["TRACK_X0"], d["TRACK_Y0"], d["TRACK_X1"], d["TRACK_Y1"],
-                "轨道 10 段", x_right=live_x - 150, chip_y=358)
+            box(d["STR_LBL_X"], d["STR_ROW_Y0"],
+                d["STR_LBL_X"] + d["STR_LBL_W"], d["STR_ROW_Y1"],
+                "强度读数", x_right=live_x - 150, chip_y=336)
+            box(d["TBR_X0"], d["TBR_Y0"], d["TBR_X1"], d["TBR_Y1"],
+                "强度工具条", x_right=live_x, chip_y=300)
+            box(d["TBR_MINUS_X0"], d["TBR_BTN_Y0"], d["TBR_MINUS_X1"],
+                d["TBR_BTN_Y1"], "减号", x_right=live_x - 120, chip_y=444)
             box(d["PREV_X0"], d["PREV_Y0"], d["CLOSE_X1"], d["NEXT_Y1"],
                 "翻页条 + 收起", x_right=live_x - 150, chip_y=412)
             live = RAIL_X0 if RAIL_X0 else 640 - RAIL_X1

@@ -208,10 +208,21 @@ unsigned look_v3_touch(struct look_v3 *m, int down, int x, int y) {
     m->zone = LZ_NONE;
     m->zone_row = -1;
 
-    /* The panel is the only thing that reacts. It sits on the left
-     * of the frame, so a tap in the live view belongs to the camera and
-     * must not reach a control: with a y-only test the tap-to-focus
-     * gesture used to flip the LOOK switch.
+    /* The strength toolbar floats over the live view, outside the
+     * panel, so it is tested before the panel: a press there is nowhere
+     * near the panel.
+     *
+     * Inside the toolbar the minus is tested first, then the plus, then
+     * the slider. The order does not matter for the boxes themselves -
+     * the three targets do not overlap - but it is what makes an
+     * overshoot land on the minus: the minus target reaches up to the
+     * slider, so a press that is 40 px to the right of the glyph still
+     * decrements instead of jumping the value to the far end.
+     *
+     * The panel itself only reacts inside the rail. A tap in the rest of
+     * the live view belongs to the camera and must not reach a control:
+     * with a y-only test the tap-to-focus gesture used to flip the LOOK
+     * switch.
      *
      * The bands are tested from the bottom up, because the bottom of the
      * screen is where the finger lands furthest from the spot it was
@@ -221,6 +232,19 @@ unsigned look_v3_touch(struct look_v3 *m, int down, int x, int y) {
      * column of both rows, the page buttons the rest of the width, so an
      * aim that is 30 px to the right of the text of the upper button
      * still reaches the upper button instead of the lower one. */
+    if (y >= TBR_Y0 && y < TBR_Y1 && x >= TBR_HIT_X0 && x < TBR_HIT_X1) {
+        if (x >= MINUS_HIT_X0 && x < MINUS_HIT_X1) {
+            m->zone = LZ_MINUS;
+        } else if (x >= PLUS_HIT_X0 && x < PLUS_HIT_X1) {
+            m->zone = LZ_PLUS;
+        } else if (x >= TRACK_X0 && x < TRACK_X1) {
+            m->zone = LZ_TRACK;
+            m->dragging = 1;
+            return strength_delta(m, look_v3_strength_from_x(x) - look_v3_strength(m));
+        }
+        return LOOK_REDRAW;
+    }
+
     if (x < RAIL_X0 || x >= RAIL_X1) return LOOK_REDRAW;
 
     if (y >= PREV_Y0 && y < NEXT_Y1) {
@@ -235,19 +259,9 @@ unsigned look_v3_touch(struct look_v3 *m, int down, int x, int y) {
         if (x >= PREV_X0 && x < PREV_X1) m->zone = LZ_PREV;
         return LOOK_REDRAW;
     }
-    /* The strength row: the minus and the plus are 46 px wide, the
-     * slider in between answers over the whole box - the value included,
-     * so that no press in the strength row falls into a dead strip. */
+    /* The strength row in the panel is the value now - a readout, not
+     * a control. The controls float over the live view, further up. */
     if (y >= STR_ROW_Y0 && y < STR_ROW_Y1) {
-        if (x >= MINUS_HIT_X0 && x < MINUS_HIT_X1) {
-            m->zone = LZ_MINUS;
-        } else if (x >= PLUS_HIT_X0 && x < PLUS_HIT_X1) {
-            m->zone = LZ_PLUS;
-        } else if (x >= TRACK_X0 && x < TRACK_X1) {
-            m->zone = LZ_TRACK;
-            m->dragging = 1;
-            return strength_delta(m, look_v3_strength_from_x(x) - look_v3_strength(m));
-        }
         return LOOK_REDRAW;
     }
     if (y >= SEG_Y0 && y < SEG_Y1) {
@@ -265,8 +279,19 @@ unsigned look_v3_touch(struct look_v3 *m, int down, int x, int y) {
     return LOOK_REDRAW;
 }
 
-/* Called every frame while the finger is on the track. */
+/* Called every frame while the finger is on the slider.
+ *
+ * The body does not always report where the finger is: while a press
+ * lasts a frame longer than the event that announced it, the position
+ * comes back out of range, and the value used to jump to the far end of
+ * the slider - the strength was pinned at the minimum, and the minus
+ * button then had nothing left to do. That is what the log of the V3.5
+ * retest shows: two presses on the slider ended at 10%.
+ *
+ * A position that is still close to the slider is taken (and clamped at
+ * the ends); a position that is somewhere else entirely is ignored. */
 unsigned look_v3_drag(struct look_v3 *m, int x) {
     if (!m->visible || !m->dragging) return 0;
+    if (x < TRACK_X0 - TOUCH_SLOP || x > TRACK_X1 + TOUCH_SLOP) return 0;
     return strength_delta(m, look_v3_strength_from_x(x) - look_v3_strength(m));
 }

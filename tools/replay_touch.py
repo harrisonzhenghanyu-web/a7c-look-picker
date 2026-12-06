@@ -105,6 +105,16 @@ def read_presses(trace: Path) -> list:
 
 def hit(g: dict, x: int, y: int) -> str:
     """The press half of look_v3_touch (src/look_menu.c)."""
+    # The strength toolbar floats over the live view, outside the panel,
+    # so it is tested before the panel.
+    if g["TBR_Y0"] <= y < g["TBR_Y1"] and g["TBR_HIT_X0"] <= x < g["TBR_HIT_X1"]:
+        if g["MINUS_HIT_X0"] <= x < g["MINUS_HIT_X1"]:
+            return "MINUS"
+        if g["PLUS_HIT_X0"] <= x < g["PLUS_HIT_X1"]:
+            return "PLUS"
+        if g["TRACK_X0"] <= x < g["TRACK_X1"]:
+            return "TRACK"
+        return "NONE"
     if not (g["RAIL_X0"] <= x < g["RAIL_X1"]):
         return "NONE"
     if g["PREV_Y0"] <= y < g["NEXT_Y1"]:
@@ -118,12 +128,7 @@ def hit(g: dict, x: int, y: int) -> str:
             return "PREV"
         return "NONE"
     if g["STR_ROW_Y0"] <= y < g["STR_ROW_Y1"]:
-        if g["MINUS_HIT_X0"] <= x < g["MINUS_HIT_X1"]:
-            return "MINUS"
-        if g["PLUS_HIT_X0"] <= x < g["PLUS_HIT_X1"]:
-            return "PLUS"
-        if g["TRACK_X0"] <= x < g["TRACK_X1"]:
-            return "TRACK"
+        # the value in the panel is a readout now: it answers nothing
         return "NONE"
     if g["SEG_Y0"] <= y < g["SEG_Y1"]:
         return "TOGGLE"
@@ -148,19 +153,28 @@ def envelope_checks(g: dict) -> list:
     for dx in (-SLOP_X, 0, SLOP_X):
         out.append(("LOOK 开", g["SEG_ON_X0"] + 20 + dx, g["SEG_Y0"] + 8, "TOGGLE"))
         out.append(("LOOK 关", g["SEG_OFF_X0"] + 20 + dx, g["SEG_Y0"] + 8, "TOGGLE"))
-    # the strength buttons: they are 46 px wide, the size that worked
-    # in V3.2, and the slider in between takes the rest of the row
-    out.append(("minus", g["MINUS_X0"] + 8, g["STR_ROW_Y0"] + 6, "MINUS"))
-    out.append(("minus", g["MINUS_HIT_X1"] - 1, g["STR_ROW_Y0"] + 6, "MINUS"))
-    out.append(("plus", g["PLUS_HIT_X0"], g["STR_ROW_Y0"] + 6, "PLUS"))
-    out.append(("plus", g["PLUS_X1"] - 8, g["STR_ROW_Y0"] + 6, "PLUS"))
-    # the slider: the aim can be anywhere on it, and also on the value
-    # above it - a press there sets the strength instead of falling into a
-    # dead strip
+    # The strength toolbar over the live view: the minus and the plus
+    # are 46 px wide, the size that worked in V3.2, and the slider takes
+    # the space between them.
+    out.append(("minus", g["TBR_MINUS_X0"] + 8, g["TBR_BTN_Y0"] + 6, "MINUS"))
+    out.append(("minus", g["MINUS_HIT_X1"] - 1, g["TBR_BTN_Y0"] + 6, "MINUS"))
+    out.append(("minus", g["MINUS_HIT_X0"], g["TBR_BTN_Y0"] + 6, "MINUS"))
+    out.append(("plus", g["PLUS_HIT_X0"], g["TBR_BTN_Y0"] + 6, "PLUS"))
+    out.append(("plus", g["TBR_PLUS_X1"] - 8, g["TBR_BTN_Y0"] + 6, "PLUS"))
+    out.append(("plus", g["PLUS_HIT_X1"] - 1, g["TBR_BTN_Y0"] + 6, "PLUS"))
+    # the slider: the aim can be anywhere on it
     for frac in (0.02, 0.5, 0.98):
         x = g["TRACK_X0"] + int((g["TRACK_X1"] - g["TRACK_X0"]) * frac)
         out.append(("track", x, g["TRACK_Y0"] + 4, "TRACK"))
-        out.append(("track value", x, g["STR_ROW_Y0"] + 4, "TRACK"))
+    # The aim the user really has on the minus: the glyph in the middle
+    # of its box, the contact scattering 40 px around it, and the body
+    # reporting up to 26 px above it.
+    gx = g["TBR_MINUS_X0"] + g["TBR_GLYPH_PAD"] + 4
+    gy = (g["TBR_BTN_Y0"] + g["TBR_BTN_Y1"]) // 2
+    for dx in range(-40, 41, 4):
+        out.append(("minus aim", gx + dx, gy, "MINUS"))
+    for dy in range(-26, 27, 2):
+        out.append(("minus aim", gx, gy + dy, "MINUS"))
     # the pager: two bars, one above the other, and the close button in
     # the column on the right
     for x0, x1, y0, y1, what in (
@@ -230,19 +244,29 @@ def main() -> int:
     old_panel_x1 = 244          # the V3.2 panel was 244 px wide on the left
     inside = []
     leaked = []
+    toolbar = []
     for x, y, z0 in presses:
         got = hit(g, x, y)
         if got == "NONE":
+            continue
+        if got in ("MINUS", "PLUS", "TRACK"):
+            # The strength toolbar floats over the live view on purpose:
+            # a press there is meant to reach it, not to stay in the
+            # scene.
+            toolbar.append((x, y, CODE_NAME.get(z0, "?"), got))
             continue
         if x >= old_panel_x1:
             leaked.append((x, y, CODE_NAME.get(z0, "?"), got))
         else:
             inside.append((x, y, CODE_NAME.get(z0, "?"), got))
-    print("presses on the live view that now reach a control: %d" % len(leaked))
+    print("presses on the live view that now reach a panel control: %d" % len(leaked))
     for x, y, want, got in leaked[:args.show]:
         print("    (%3d,%3d)  was %-6s -> now %-6s" % (x, y, want, got))
     print("presses on the panel: %d of %d" % (len(inside), len(presses)))
     for x, y, want, got in inside[:8]:
+        print("    (%3d,%3d)  was %-6s -> now %-6s" % (x, y, want, got))
+    print("presses that now reach the toolbar over the live view: %d" % len(toolbar))
+    for x, y, want, got in toolbar[:8]:
         print("    (%3d,%3d)  was %-6s -> now %-6s" % (x, y, want, got))
 
     # 2. the error envelope of every control
@@ -259,7 +283,8 @@ def main() -> int:
 
     if leaked or bad:
         return 1
-    print("OK: the live view reaches no control, every aim lands on its control")
+    print("OK: the live view reaches no panel control, every aim lands on "
+          "its control")
     return 0
 
 
