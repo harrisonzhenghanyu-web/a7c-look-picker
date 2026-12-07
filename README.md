@@ -200,6 +200,7 @@ python tools\deploy_v3_full.py --package packages\upstream\default-18-film.bin
 | [docs/03-ui-spec.md](docs/03-ui-spec.md) | UI 规格（几何、命中规则、颜色） |
 | [docs/04-verified.md](docs/04-verified.md) | **验证记录**（离线 / 模拟器 / 真机三段） |
 | [docs/05-upstream-looks.md](docs/05-upstream-looks.md) | 上游滤镜包移植与转换规则 |
+| [docs/06-color-proofing-handover.md](docs/06-color-proofing-handover.md) | **色彩校对交接件**（色彩数据落点、内核链路、已知损失、命令清单与坑） |
 | [NOTICE](NOTICE) | 授权与上游归属 |
 
 **V2 的代码与文档在 `v2.0` 分支**。本仓库默认分支已指向 `v3.0`，
