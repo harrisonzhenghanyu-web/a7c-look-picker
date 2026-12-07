@@ -24,7 +24,11 @@
 set -eu
 
 if [ "$(id -u)" != 0 ]; then
-    exec /usr/bin/osascript - "$(id -u)" "$0" "$@" <<'APPLESCRIPT'
+    # $0 may be relative: `do shell script ... with administrator privileges`
+    # runs as root in a different cwd, so resolve it to an absolute path
+    # first (same trick as zv-e10-toolkit's SCRIPT_DIR).
+    SELF=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/${0##*/}
+    exec /usr/bin/osascript - "$(id -u)" "$SELF" "$@" <<'APPLESCRIPT'
 on run argv
     set uidText to item 1 of argv
     set commandText to quoted form of (item 2 of argv)
