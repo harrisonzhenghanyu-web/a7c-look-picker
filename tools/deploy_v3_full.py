@@ -147,6 +147,60 @@ def read_remote(camera, path):
     return buf.getvalue()
 
 
+def ensure_dest_dir(camera) -> bool:
+    """Create DEST on the body through the native shell.  Best-effort.
+
+    FileControl (0xff01) cannot create a directory: on a body without
+    /setting/zvc every write is refused with "Senser file control error
+    130".  The native shell can create it.  We only get here after a write
+    has already failed, so a body that already has the directory never
+    goes near the terminal channel at all.
+    """
+    print("  --- %s is missing; creating it with the native shell" % DEST)
+    try:
+        dev = camera.dev
+        camera.setTerminalEnable(True)
+        time.sleep(0.6)
+        common.drain(dev, 0.4)
+        try:
+            out = common.command(dev, "mkdir",
+                                 "/bin/busybox mkdir -p %s" % DEST, 45)
+            print("  --- mkdir rc=%s" % out.get("exit_code"))
+            return out.get("exit_code") == 0
+        finally:
+            try:
+                camera.setTerminalEnable(False)
+            except Exception:  # noqa: BLE001
+                pass
+    except Exception as exc:  # noqa: BLE001
+        print("  --- the native shell is not usable: %s" % (type(exc).__name__,))
+    return False
+
+
+def write_to_body(camera, dst, data, dir_state) -> None:
+    """writeFile, with one mkdir-and-retry for a clean body.
+
+    dir_state is a one-element list holding the outcome of the first mkdir
+    attempt: None = not tried yet, True = the directory is there now,
+    False = do not try again.
+    """
+    try:
+        camera.writeFile(dst, data)
+        return
+    except Exception as exc:  # noqa: BLE001
+        first = exc
+    if dir_state[0] is None:
+        dir_state[0] = ensure_dest_dir(camera)
+        if dir_state[0]:
+            try:
+                camera.writeFile(dst, data)
+                print("     (created %s first, then wrote the file)" % DEST)
+                return
+            except Exception as exc:  # noqa: BLE001
+                first = exc
+    raise first
+
+
 def complete(camera):
     ok = True
 
@@ -202,6 +256,7 @@ def complete(camera):
                PACKS_DIR + "/" + p.name) for p in packs]
     print("")
     print("step 3: write the V3 files")
+    dir_state = [None]   # None = mkdir not tried yet, True = it exists now
     for src, dst in files:
         local = ROOT / src
         if not local.exists():
@@ -210,7 +265,7 @@ def complete(camera):
             continue
         new = local.read_bytes()
         try:
-            camera.writeFile(dst, new)
+            write_to_body(camera, dst, new, dir_state)
         except Exception as exc:  # noqa: BLE001
             # The packs directory may not exist on the body yet: FileControl
             # cannot create a directory and the mkdir needs the native shell.
@@ -218,7 +273,7 @@ def complete(camera):
             if PACKS_DIR in dst:
                 fallback = dst.replace(PACKS_DIR + "/", DEST + "/")
                 try:
-                    camera.writeFile(fallback, new)
+                    write_to_body(camera, fallback, new, dir_state)
                 except Exception as exc2:  # noqa: BLE001
                     print("  WRITE FAILED %s (%s) and %s (%s)"
                           % (dst, exc, fallback, exc2))

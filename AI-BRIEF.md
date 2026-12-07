@@ -38,8 +38,15 @@ V3 相对 V2 的三处改动：
   注意 V2 的 A7C-000 根因**不是**蓝牙（社区实测 `pidof bsa_server=694`，蓝牙是
   开着的，根因是钩子路径写死 `/tmp`，v2.2.1 已改 `/etc`）；蓝牙这条是预防性要求。
 - 插着 USB 时相机在 service mode，取景被挂起，**看不到颜色变化**（点选是生效的）。
-- `setTerminalEnable`（ProductInfo 0x00f1）在本机永远失败。
-  **一律走 FileControl（0xff01）**，装机工具已经这么写了。
+- `setTerminalEnable`（ProductInfo 0x00f1）**不稳**：能用，但回复帧偶尔对不上、
+  会把通道打死（`tools/deploy_tolerant.py` 是容错版，装机工具导入时已装上）。
+  **主力一律走 FileControl（0xff01）**，装机工具已经这么写了；终端通道只在
+  FileControl 拒绝时兜底，别主动去用。
+- **干净机身没有 `/setting/zvc`**：FileControl 不能建目录，写入会被拒
+  （`Senser file control error 130`）。装机工具在第一次写入失败后会用终端通道
+  补建目录并重试一次；仍然失败就是真的装不上，看 `docs/06-troubleshooting.md`。
+- **macOS 装机**：用 `scripts/run-macos-admin.sh`（自动弹一次管理员密码窗提权），
+  其余流程与 Windows 完全一样。
 - **浮点 ABI 用 softfp**：机身 libc 带 `EF_ARM_ABI_FLOAT_SOFT`（`readelf -h` = `0x5000002`），
   hard-float 是错的 ABI。链接阶段也必须重复 `-mcpu/-mfpu`，否则 `.ARM.attributes` 会带上
   NEON / FP_arch=3。硬浮点工具链的 `libgcc.a` 链不进 softfp 目标，要用软浮点那一份

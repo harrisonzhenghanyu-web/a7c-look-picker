@@ -29,8 +29,9 @@ harrisonzhenghanyu-web/a7c-look-picker 的 v3.0 版本装进我手上的 ILCE-7C
 4. 任何写入动作必须先备份、写完逐字节读回校验；校验不一致立刻停下，不要重试着
    往下装。
 5. 停用插件的正确方式是清空 /etc/ld.so.preload，不是删 .so 文件。
-6. 不要用相机终端 / 服务模式（setTerminalEnable 这条通道在 α7C 上永久失败），
-   一律走仓库里的 FileControl 脚本（tools/deploy_v3_full.py 等）。
+6. 主力一律用仓库里的 FileControl 脚本（tools/deploy_v3_full.py 等）。
+   相机终端 / 服务模式（setTerminalEnable）只在 FileControl 拒绝时兜底 —— 它能用
+   但不稳，回复帧对不上会打死通道，所以不要主动去用它。
 7. 每一步都要把「做了什么 / 判据是什么 / 结论」告诉我。判据不符就停，不许带病继续。
 8. 钩子字节的 sha256 必须等于 160971ca…cf2883（/etc 版）。如果仓库里那份是
    f2fd27f7…（写死 /tmp 的老版），先跑 python tools/patch_boot_hook.py，

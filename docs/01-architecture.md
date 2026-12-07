@@ -136,3 +136,27 @@ bit 28-31  必须为 0
 ```
 
 V3 只动 strength10，其余保持中性（9/9/9/9/0/10）。
+
+
+## 六、guard 的安装时间窗（install 只在 hook 处仍是原厂字节时才成功）
+
+`vendor/a7c-look-guard.elf` 与上游 A6400-Extra-Menu 的发布件**逐字节相同**。
+它的 `probe_hook()` 有两条分支：
+
+* **op==1（install）**：要求 hook 地址上仍是**原厂 12 字节**；
+* **op==2 / op==3（check / remove）**：接受**已装好的 12 字节跳转桩**。
+
+而 install 成功后，hook 地址上的原厂字节被 `poke(addr_hook, branch, 12)` 换成了
+跳转桩。于是：
+
+> **同一轮开机里，第二次 install 必然被拒** —— 报
+> `GUARD_FAIL reason=probe_hook` / `END result=-12`。
+
+这不是缺陷，是 guard 的安全设计：**它只肯在"这个位置还没被人动过"的时候写**。
+两个正规出口：
+
+1. **先 remove 再 install** —— remove 会把原厂字节 `poke` 回去；
+2. **拔电池冷启动**，让开机脚本自己收口（开机脚本本来就是先摘旧 loader、再装新的）。
+
+实测：冷启动后开机脚本在约 45 s 内完成 `INSTALLED`。高 uptime 的机身直接手动
+install 一定失败，**别手动重试**。
