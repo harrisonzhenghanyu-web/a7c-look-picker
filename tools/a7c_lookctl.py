@@ -29,6 +29,7 @@ import os
 import re
 import struct
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -52,13 +53,43 @@ class Camera:
     def __init__(self):
         self.dev = None
         self.n = 0
+        self._camera = None
+        self._session_thread = None
+        self._session_ready = None
+        self._session_release = None
+        self._session_error = None
 
     def open(self):
         zve10_senser.install()
         from pmca.commands.usb import senserShellCommand
-        senserShellCommand(driverName="libusb", complete=self._bind)
+
+        # senserShellCommand sends StopSenser once the complete() callback
+        # returns; the camera then leaves service mode and the handle dies
+        # (observed as ENODEV on the first write on macOS). Keep the callback
+        # open on a background thread so every sh()/put()/get() runs inside
+        # the authenticated session, and release it from close().
+        self._session_ready = threading.Event()
+        self._session_release = threading.Event()
+
+        def session(camera):
+            self._bind(camera)
+            self._session_ready.set()
+            self._session_release.wait()
+
+        def runner():
+            try:
+                senserShellCommand(driverName="libusb", complete=session)
+            except BaseException as e:  # noqa: BLE001  surface in open()
+                self._session_error = e
+            finally:
+                self._session_ready.set()
+
+        self._session_thread = threading.Thread(target=runner, daemon=True)
+        self._session_thread.start()
+        self._session_ready.wait(180)
         if self.dev is None:
-            raise SystemExit("camera not found (USB plugged in? service mode?)")
+            reason = repr(self._session_error) if self._session_error else "no device"
+            raise SystemExit("camera not found or session failed (%s)" % reason)
         self.setterminal(True)
         time.sleep(1.0)
         common.drain(self.dev, 0.7)
@@ -91,7 +122,13 @@ class Camera:
             self._camera.readFile(remote, fh)
 
     def close(self):
-        self.setterminal(False)
+        try:
+            self.setterminal(False)
+        finally:
+            if self._session_release is not None:
+                self._session_release.set()
+            if self._session_thread is not None:
+                self._session_thread.join(30)
 
 
 def status(c: Camera):

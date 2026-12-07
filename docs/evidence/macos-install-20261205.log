@@ -1,0 +1,114 @@
+# macOS 安装全程实录（2026-12-05，ILCE-7C FW 2.00 / 39119_05.2021111501）
+
+> 环境：macOS（Apple Silicon），libusb 1.0.30（Homebrew），pyusb 1.3.1，
+> Sony-PMCA-RE @ a82f5ba（zv-e10-toolkit setup.sh 固定 revision），以 root 经
+> `osascript` 管理员弹窗 + `launchctl asuser` 运行 install.py。
+> 以下按时间顺序拼接自同日多场终端输出；每块为工具原样返回，未做改动。
+
+## 10:07 --status（干净机身基线）
+
+```
+✓ 内核匹配；im.elf pid = 162
+✓ 相机已连接，uptime 1487.62s
+Linux version 3.0.27_nl-rt106+ (jp10239@dic-build-scm-340) (gcc version 4.5.1 (20181205 (Sony CE Linux 8.2.6.0)) ) #1 SM
+im.elf pid: 162
+
+/setting/zvc:
+ls: /setting/zvc: No such file or directory
+(empty)
+开机钩子:
+  hook: no
+  autoexec.sh: no
+  preload: (none)
+  (no hook file)
+上次开机自启的证据（/setting/zvc/a7c-look-boot.log 尾部）:
+(no log yet)
+
+模块是否在内存里：
+  (不在) —— 开机后需要轻触屏幕一次
+```
+
+## 10:12 install.py（修好目录/编码两坑后，卡在 guard 的 probe_hook）
+
+```
+✓ 本地文件齐全（11 个）
+✓ 钩子字节正确（45428 B，sha256 160971cac5b4…，路径为 /etc/autoexec.sh）
+...
+✓ 内核匹配；im.elf pid = 162
+✓ 相机已连接，uptime 1579.00s
+
+[1/4] 写入相机 /setting/zvc
+✓ /setting/zvc 目录就绪
+  ↑ vendor/zvc_fl4.ko  →  /setting/zvc/zvc_fl4.ko
+  ↑ vendor/zvc_all_sel1.elf  →  /setting/zvc/zvc_all_sel1.elf
+  ↑ vendor/a7c-look-guard.elf  →  /setting/zvc/a7c-look-guard.elf
+  ↑ dist/a7c-look-ui2.so  →  /setting/zvc/a7c-look-ui2.so
+  ↑ dist/req-check.req  →  /setting/zvc/a7c-look-check.req
+  ↑ dist/req-install.req  →  /setting/zvc/a7c-look-install.req
+  ↑ dist/req-remove.req  →  /setting/zvc/a7c-look-remove.req
+  ↑ boot/zvc-boot-a7c-look.sh  →  /setting/zvc/zvc-boot.sh
+✓ 已写入 /setting/zvc 并同步
+
+[2/4] 装开机钩子（干净机身也能永久自启）
+  /etc/a6400-autoexec.so: 不存在 → 干净机身，钩子随本脚本第一次写入
+  → 写 /etc/a6400-autoexec.so
+    ✓ 读回 45428 B，sha256 一致
+  → 写 /etc/autoexec.sh（钩子 exec 的入口）
+    ✓ 读回 1263 B，sha256 一致
+  → 合并 /etc/ld.so.preload（保留机身原有行）
+    原来没有这个文件，新建
+    ✓ 读回 23 B，含 /etc/a6400-autoexec.so
+✓ 钩子链完整：preload → /etc/a6400-autoexec.so → /etc/autoexec.sh → zvc-boot.sh
+
+[3/4] 只读自检
+  [  481.107079] fops_se_ioctl_receive(1000) fops_se_ioctl_receive(916) fops_se_ioctl_receive(986) GUARD_FAIL reason=probe_hook rx=06015000-0736b000
+  FREEZE threads=194 attached=194 resumed=194 result=0 elapsed_ms=1631
+  PHASE freeze_ms=1502 preflight_ms=0 write_ms=0 verify_ms=0 resume_ms=17 total_ms=1632
+  END result=-12 op=0 errno=0
+✗ 自检没有返回 code_bytes，链路不通。
+```
+
+## 10:24 拔电池 10 s 真断电冷启动 → 10:34 --status（开机脚本自动装好）
+
+```
+✓ 相机已连接，uptime 625.60s
+...
+/setting/zvc:
+-rw-r--r--    1  0        0              999 Jan  1 00:00 a7c-look-boot.log
+-rwxr-xr-x    1  0        0            17468 Jan  1  1980 a7c-look-guard.elf
+-rwxr-xr-x    1  0        0             9364 Jan  1  1980 a7c-look-ui2.so
+-rw-r--r--    1  0        0              402 Jan  1 00:00 zvc-boot.log
+-rwxr-xr-x    1  0        0             1899 Jan  1  1980 zvc-boot.sh
+-rwxr-xr-x    1  0        0             40960 Jan  1  1980 zvc_all_sel1.elf
+-rwxr-xr-x    1  0        0            14252 Jan  1  1980 zvc_fl4.ko
+（另有 .req 三件与 zvc-boot.sh.bak，略）
+
+开机钩子:
+  hook: yes
+  autoexec.sh: yes
+  preload: /etc/a6400-autoexec.so
+
+上次开机自启的证据（/setting/zvc/a7c-look-boot.log 尾部）:
+CHECK op=1 pid=162 entry=0f07b709 hook=06632a88 state=0406a920 dlopen=04019bb1 dlsym=04019c49 code_bytes=416 owned_zero_padding=1 pc_clear=1
+INSTALLED selection=0 capacity=24 code_readback=1 hook_readback=1 state_readback=1
+FREEZE threads=190 attached=190 resumed=190 result=0 elapsed_ms=1083
+PHASE freeze_ms=928 preflight_ms=127 write_ms=3 verify_ms=0 resume_ms=25 total_ms=1083
+END result=0 op=1 errno=0
+look: swap done uptime=45.85 115.25
+
+模块是否在内存里：
+04049000-0404b000 r-xp 00000000 00:0c 1664      /tmp_bt/a7c-look-ui2.so
+0404b000-0404c000 r--p 00001000 00:0c 1664      /tmp_bt/a7c-look-ui2.so
+0404c000-0404d000 rw-p 00002000 00:0c 1664      /tmp_bt/a7c-look-ui2.so
+```
+
+## 读法
+
+- 干净机身基线确认：`/setting/zvc` 不存在、`/etc` 三件套不存在。
+- 修掉「目录不存在 → FileControl WRITE 报 error 130」与「do_status 非 ASCII 回退串」两坑后，
+  第 1/2 步（文件 + 钩子三件套 + 读回校验）在 macOS 上全部通过。
+- 第 3 步 guard 的 check 在**高 uptime**（本次 1579 s）机身上报 `GUARD_FAIL reason=probe_hook`：
+  `hook=06632a88` 落在 `06015000-0736b000 r-xp /usr/lib/libObj.so`（区域本身命中），
+  但桩字节已不是原厂 12 字节。**冷启动后 45.85 s，开机脚本自动完成 CHECK → INSTALLED → swap done**，
+  三项 readback 全 1，浮层挂载（maps 三段）。
+- 结论：装不进 RAM 不是坏了，是「冷启动时间窗」没赶上——拔电池冷启动一次即收口。

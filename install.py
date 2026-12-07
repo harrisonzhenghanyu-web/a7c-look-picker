@@ -235,6 +235,15 @@ def ensure_boot_hook(cam, force: bool = False) -> bool:
 
 
 def upload_all(cam):
+    # 干净机身没有 /setting/zvc（FileControl WRITE 会报 error 130）；先建目录。
+    cam.sh(f"/bin/busybox mkdir -p {DEST}")
+    if cam.sh(f"test -d {DEST} && echo dir-ok || echo dir-missing").strip() != "dir-ok":
+        line(f"✗ 无法创建 {DEST}（/setting 只读或 shell 不可用）")
+        raise SystemExit(6)
+    line(f"✓ {DEST} 目录就绪")
+    if cam.sh(f"test -d {RAM} && echo yes || echo no").strip() != "yes":
+        line(f"  ! {RAM} 不存在，创建之（req 暂存用）")
+        cam.sh(f"/bin/busybox mkdir -p {RAM}")
     for src, dst in FILES:
         cam.put(ROOT / src, dst)
         line(f"  ↑ {src}  →  {dst}")
@@ -298,14 +307,14 @@ def do_status(cam):
     line(cam.sh("cat /proc/version").strip()[:120])
     line(f"im.elf pid: {cam.sh('pidof im.elf').strip()}")
     line("\n/setting/zvc:")
-    line(cam.sh(f"ls -l {DEST} | grep -E 'a7c|zvc' || echo '(空)'"))
+    line(cam.sh(f"ls -l {DEST} | grep -E 'a7c|zvc' || echo '(empty)'"))
     line("\n开机钩子:")
-    line("  " + cam.sh(f"test -f {HOOK_REMOTE} && echo 'hook: 在' || echo 'hook: 不在'").replace("\n", " "))
-    line("  " + cam.sh(f"test -f {AUTOEXEC_REMOTE} && echo 'autoexec.sh: 在' || echo 'autoexec.sh: 不在'").replace("\n", " "))
-    line("  preload: " + (cam.sh(f"cat {PRELOAD_REMOTE} 2>/dev/null || echo '(无)'").strip().replace("\n", " | ") or "(空)"))
-    line("  " + cam.sh(f"ls -l {HOOK_REMOTE} 2>/dev/null || echo '(hook 不存在)'").strip())
+    line("  " + cam.sh(f"test -f {HOOK_REMOTE} && echo 'hook: yes' || echo 'hook: no'").replace("\n", " "))
+    line("  " + cam.sh(f"test -f {AUTOEXEC_REMOTE} && echo 'autoexec.sh: yes' || echo 'autoexec.sh: no'").replace("\n", " "))
+    line("  preload: " + (cam.sh(f"cat {PRELOAD_REMOTE} 2>/dev/null || echo '(none)'").strip().replace("\n", " | ") or "(空)"))
+    line("  " + cam.sh(f"ls -l {HOOK_REMOTE} 2>/dev/null || echo '(no hook file)'").strip())
     line("\n上次开机自启的证据（/setting/zvc/a7c-look-boot.log 尾部）:")
-    line(cam.sh(f"/bin/busybox tail -n 6 {DEST}/a7c-look-boot.log 2>/dev/null || echo '(还没有日志)'"))
+    line(cam.sh(f"/bin/busybox tail -n 6 {DEST}/a7c-look-boot.log 2>/dev/null || echo '(no log yet)'"))
     pid = cam.sh("pidof im.elf").strip() or "162"
     maps = cam.sh(f"cat /proc/{pid}/maps | grep -i a7c-look-ui2.so")
     line("\n模块是否在内存里：")

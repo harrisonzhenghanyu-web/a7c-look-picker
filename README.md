@@ -97,6 +97,7 @@
   export A7C_TOOLKIT_HOST=/path/to/zv-e10-toolkit     # Windows: $env:A7C_TOOLKIT_HOST="C:\path\to\zv-e10-toolkit"
   ```
 - Windows 还需要给相机装 **libusb** 驱动（Zadig，选 `libusb0`）。
+- **macOS**：`brew install libusb` + 跑一次 toolkit 的 `linux/scripts/setup.sh`，然后一条命令 `scripts/run-macos-admin.sh`（自动弹管理员密码窗以 root 运行；细节与踩坑见 [docs/03-install.md](docs/03-install.md) 的「0.2 macOS」小节，实机全程记录见 [docs/evidence/macos-install-20261205.log](docs/evidence/macos-install-20261205.log)）。
 - 机身必须是 **ILCE-7C / FW 2.00 / `39119_05.2021111501`**。地址是硬编码的，别的固件别装。
 
 ## 开机钩子：仓库自带，装一次永久生效

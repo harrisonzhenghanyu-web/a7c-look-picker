@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## v2.3 — 2026-12-05（macOS 安装支持 · A7C-009）
+
+**为什么做**
+
+在 macOS（Apple Silicon、libusb 1.0.30、Homebrew）上从零走安装：普通用户连不上相机（MSC 接口被内核驱动占用）、提权后第一条 `writeFile` 报 `Senser file control error 130`（干净机身没有 `/setting/zvc`）、`--status` 崩 `UnicodeEncodeError`（`do_status` 的中文回退串过不了终端 ASCII 编码，任何平台都炸）。修完之后又在 `check` 撞上高 uptime 的 `GUARD_FAIL reason=probe_hook`（A7C-015，时间窗问题非本仓库缺陷）。收口路径：拔电池冷启动，开机脚本 45.85 s 自动 `INSTALLED`，全链在 macOS 实机验证通过。
+
+**变更**
+
+- **`tools/a7c_lookctl.py`**：senser 会话改由后台线程持有——`senserShellCommand` 的 `complete()` 回调里阻塞等 `close()` 放行，StopSenser 收尾发生在全部 `sh()/put()/get()` 之后。旧版「绑定即返回、事后再用句柄」在 Windows 上侥幸可用，macOS 上相机一退出 service mode 句柄就死（第一条命令 `No such device`）。这也是 zv-e10-toolkit 在 macOS 上验证过的同款会话模式。线程异常会带回 `open()` 报 `camera not found or session failed (...)`。
+- **`install.py`**：`upload_all` 第一步 `busybox mkdir -p /setting/zvc` 并校验（干净机身 FileControl WRITE 会报 error 130 = 目录不存在），顺带探测 `/tmp_bt`；`do_status` 的 6 处 shell 回退串 ASCII 化（`echo '(空)'` → `'(empty)'` 等），打印标签保持中文。
+- **新增 `scripts/run-macos-admin.sh`**：macOS 一条命令的提权入口。非 root 时弹一次管理员密码窗，经 `launchctl asuser` 以 root 重跑自身（照 zv-e10-toolkit `scripts/lib.sh` 的验证过的做法）；默认探测 `../zv-e10-toolkit` 与其 `.venv`，也可用 `A7C_TOOLKIT_HOST` 覆盖。
+- **文档**：`docs/03-install.md` 新增「0.2 macOS」小节（前置 / 提权 / 会话时序 / 冷启动窗口 / 掉线节奏）；`docs/06-troubleshooting.md` 新增 13–16 条；`ISSUES.md` 新增 A7C-009（P0，FIXED）与 A7C-015（P1，时间窗约束）；AI-BRIEF / README / VERSIONS 同步口径。
+- **实测存档**：`docs/evidence/macos-install-20261205.log`（干净机身基线 → 三坑现场 → 冷启动后 `INSTALLED ... swap done uptime=45.85` → maps 三段映射）、`docs/evidence/macos-uninstall-20261205.log`（卸载前后校验全 `No such file`）。
+
+**未做**
+
+- guard 的「原厂 12 字节」前验没有放宽（A7C-015 待办），高 uptime 机身仍只能走冷启动自动装。
+- Intel Mac 未实测；`run-macos-admin.sh` 的默认相对布局（`../zv-e10-toolkit`）未走默认路径实测（实测用的是显式 `A7C_TOOLKIT_HOST`）。
+
 ## v2.2.1 — 2026-12-01（开机自启收口 · A7C-000）
 
 **为什么做**
