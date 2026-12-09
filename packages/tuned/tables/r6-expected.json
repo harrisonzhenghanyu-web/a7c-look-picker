@@ -1,0 +1,225 @@
+{
+ "pack": "build/tune/r6-final.bin",
+ "note": "expected saturation of the round 6 package in the next session; the LOOK-off frame of the same session is the reference",
+ "looks": [
+  {
+   "look": "FL",
+   "panel": "FL",
+   "target": 0.86,
+   "predicted": 0.86,
+   "how": "gamma exponent 1.0602 (round 5, measured slope)",
+   "knob": {
+    "gamma_exponent": 1.0602
+   }
+  },
+  {
+   "look": "FL2",
+   "panel": "FL2",
+   "target": 0.72,
+   "predicted": 0.7199,
+   "how": "coef mix 0.4087 (probe mix16/mix26)",
+   "knob": {
+    "coef_mix": 0.4087,
+    "coef_from": {
+     "package": "build/tune/film-r2.bin",
+     "id": "zv1m2-pt"
+    }
+   }
+  },
+  {
+   "look": "FL3",
+   "panel": "FL3",
+   "target": 0.72,
+   "predicted": 0.72,
+   "how": "coef mix 0.4075 (probe mix09/mix15)",
+   "knob": {
+    "coef_mix": 0.4075,
+    "coef_from": {
+     "package": "build/tune/film-r2.bin",
+     "id": "zv1m2-pt"
+    }
+   }
+  },
+  {
+   "look": "IN",
+   "panel": "IN",
+   "target": 0.82,
+   "predicted": 0.82,
+   "how": "coef mix 0.1111 (round 5, measured slope)",
+   "knob": {
+    "coef_mix": 0.1111,
+    "coef_from": {
+     "package": "build/tune/film-r2.bin",
+     "id": "zv1m2-pt"
+    }
+   }
+  },
+  {
+   "look": "PT",
+   "panel": "PT",
+   "target": 1.3,
+   "predicted": 1.3,
+   "how": "coef x1.301 + exp 1.6795 (probe x1.2/x1.4/x1.55 line)",
+   "knob": {
+    "gamma_exponent": 1.6795,
+    "coef_mix": 0.7515,
+    "coef_from": {
+     "package": "build/tune/r5-probe.bin",
+     "id": "zv1m2-pt-x14"
+    }
+   }
+  },
+  {
+   "look": "Provia",
+   "panel": "Pro",
+   "target": 0.95,
+   "predicted": 0.95,
+   "how": "coef mix 0.1612 (round 5, measured slope)",
+   "knob": {
+    "coef_mix": 0.1612,
+    "coef_from": {
+     "package": "build/tune/film-r2.bin",
+     "id": "zv1m2-pt"
+    }
+   }
+  },
+  {
+   "look": "ClassicChrome",
+   "panel": "CC",
+   "target": 0.76,
+   "predicted": 0.76,
+   "how": "coef mix 0.1198 (round 5, measured slope)",
+   "knob": {
+    "coef_mix": 0.1198,
+    "coef_from": {
+     "package": "build/tune/film-r2.bin",
+     "id": "zv1m2-pt"
+    }
+   }
+  },
+  {
+   "look": "ClassicNeg",
+   "panel": "CN",
+   "target": 0.76,
+   "predicted": 0.76,
+   "how": "coef mix 0.1193 (round 5, measured slope)",
+   "knob": {
+    "coef_mix": 0.1193,
+    "coef_from": {
+     "package": "build/tune/film-r2.bin",
+     "id": "zv1m2-pt"
+    }
+   }
+  },
+  {
+   "look": "RealaAce",
+   "panel": "RA",
+   "target": 0.8,
+   "predicted": 0.8,
+   "how": "gamma exponent 0.9167 (round 5, measured slope)",
+   "knob": {
+    "gamma_exponent": 0.9167
+   }
+  },
+  {
+   "look": "NostalgicNeg",
+   "panel": "NN",
+   "target": 0.83,
+   "predicted": 0.8208,
+   "how": "kept as it is (control)",
+   "knob": {}
+  },
+  {
+   "look": "Acros",
+   "panel": "AC",
+   "target": null,
+   "predicted": null,
+   "how": "kept as it is (control)",
+   "knob": {}
+  },
+  {
+   "look": "GR-Positive",
+   "panel": "GR+",
+   "target": 0.72,
+   "predicted": 0.72,
+   "how": "coef mix 0.1968 (round 5, measured slope)",
+   "knob": {
+    "coef_mix": 0.1968,
+    "coef_from": {
+     "package": "build/tune/film-r2.bin",
+     "id": "zv1m2-pt"
+    }
+   }
+  },
+  {
+   "look": "GR-Negative",
+   "panel": "GR-",
+   "target": 0.68,
+   "predicted": 0.68,
+   "how": "coef mix 0.1886 (probe mix20/mix33)",
+   "knob": {
+    "coef_mix": 0.1886,
+    "coef_from": {
+     "package": "build/tune/film-r2.bin",
+     "id": "zv1m2-pt"
+    }
+   }
+  },
+  {
+   "look": "LeicaM9",
+   "panel": "M9",
+   "target": 0.8,
+   "predicted": 0.8,
+   "how": "coef mix 0.1030 (round 5, measured slope)",
+   "knob": {
+    "coef_mix": 0.103,
+    "coef_from": {
+     "package": "build/tune/film-r2.bin",
+     "id": "zv1m2-pt"
+    }
+   }
+  },
+  {
+   "look": "Portra400",
+   "panel": "P400",
+   "target": 0.72,
+   "predicted": 0.72,
+   "how": "coef mix 0.1472 (round 5, measured slope)",
+   "knob": {
+    "coef_mix": 0.1472,
+    "coef_from": {
+     "package": "build/tune/film-r2.bin",
+     "id": "zv1m2-pt"
+    }
+   }
+  },
+  {
+   "look": "Gold200",
+   "panel": "G200",
+   "target": 0.77,
+   "predicted": 0.77,
+   "how": "gamma exponent 0.7976 (round 5, measured slope)",
+   "knob": {
+    "gamma_exponent": 0.7976
+   }
+  },
+  {
+   "look": "Kodak2383",
+   "panel": "K2383",
+   "target": null,
+   "predicted": null,
+   "how": "kept as it is (control)",
+   "knob": {}
+  },
+  {
+   "look": "CineStill800T",
+   "panel": "C800",
+   "target": 0.72,
+   "predicted": 0.72,
+   "how": "gamma exponent 0.9727 (round 5, measured slope)",
+   "knob": {
+    "gamma_exponent": 0.9727
+   }
+  }
+ ]
+}

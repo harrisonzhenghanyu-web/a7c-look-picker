@@ -1,0 +1,184 @@
+{
+ "base": "packages/tuned/film-r2.bin",
+ "note": "round 5: every knob corrected with the response measured on the body",
+ "looks": [
+  {
+   "look": "FL",
+   "id": "zv1m2-fl",
+   "name": "FL",
+   "adjust": {
+    "gamma_exponent": 1.0602
+   }
+  },
+  {
+   "look": "FL2",
+   "id": "sony-fl2",
+   "name": "FL2",
+   "adjust": {
+    "coef_mix": 0.2127,
+    "coef_from": {
+     "package": "packages/tuned/film-r2.bin",
+     "id": "zv1m2-pt"
+    }
+   }
+  },
+  {
+   "look": "FL3",
+   "id": "sony-fl3",
+   "name": "FL3",
+   "adjust": {
+    "coef_mix": 0.1204,
+    "coef_from": {
+     "package": "packages/tuned/film-r2.bin",
+     "id": "zv1m2-pt"
+    }
+   }
+  },
+  {
+   "look": "IN",
+   "id": "zv1m2-in",
+   "name": "IN",
+   "adjust": {
+    "coef_mix": 0.1111,
+    "coef_from": {
+     "package": "packages/tuned/film-r2.bin",
+     "id": "zv1m2-pt"
+    }
+   }
+  },
+  {
+   "look": "PT",
+   "id": "zv1m2-pt",
+   "name": "PT",
+   "adjust": {
+    "gamma_exponent": 1.6795
+   }
+  },
+  {
+   "look": "Provia",
+   "id": "fuji-provia",
+   "name": "Provia",
+   "adjust": {
+    "coef_mix": 0.1612,
+    "coef_from": {
+     "package": "packages/tuned/film-r2.bin",
+     "id": "zv1m2-pt"
+    }
+   }
+  },
+  {
+   "look": "ClassicChrome",
+   "id": "fuji-cc",
+   "name": "Classic Chrome",
+   "adjust": {
+    "coef_mix": 0.1198,
+    "coef_from": {
+     "package": "packages/tuned/film-r2.bin",
+     "id": "zv1m2-pt"
+    }
+   }
+  },
+  {
+   "look": "ClassicNeg",
+   "id": "fuji-nc",
+   "name": "Classic Neg.",
+   "adjust": {
+    "coef_mix": 0.1193,
+    "coef_from": {
+     "package": "packages/tuned/film-r2.bin",
+     "id": "zv1m2-pt"
+    }
+   }
+  },
+  {
+   "look": "RealaAce",
+   "id": "fuji-reala",
+   "name": "Reala Ace",
+   "adjust": {
+    "gamma_exponent": 0.9167
+   }
+  },
+  {
+   "look": "NostalgicNeg",
+   "id": "fuji-nn",
+   "name": "Nostalgic Neg.",
+   "adjust": {}
+  },
+  {
+   "look": "Acros",
+   "id": "fuji-acros",
+   "name": "Acros",
+   "adjust": {}
+  },
+  {
+   "look": "GR-Positive",
+   "id": "ricoh-gr-pos",
+   "name": "GR Positive Film",
+   "adjust": {
+    "coef_mix": 0.1968,
+    "coef_from": {
+     "package": "packages/tuned/film-r2.bin",
+     "id": "zv1m2-pt"
+    }
+   }
+  },
+  {
+   "look": "GR-Negative",
+   "id": "ricoh-gr-neg",
+   "name": "GR Negative Film",
+   "adjust": {
+    "coef_mix": 0.263,
+    "coef_from": {
+     "package": "packages/tuned/film-r2.bin",
+     "id": "zv1m2-pt"
+    }
+   }
+  },
+  {
+   "look": "LeicaM9",
+   "id": "leica-m9-standard",
+   "name": "Leica M9 Standard",
+   "adjust": {
+    "coef_mix": 0.103,
+    "coef_from": {
+     "package": "packages/tuned/film-r2.bin",
+     "id": "zv1m2-pt"
+    }
+   }
+  },
+  {
+   "look": "Portra400",
+   "id": "kodak-portra-400",
+   "name": "Kodak Portra 400",
+   "adjust": {
+    "coef_mix": 0.1472,
+    "coef_from": {
+     "package": "packages/tuned/film-r2.bin",
+     "id": "zv1m2-pt"
+    }
+   }
+  },
+  {
+   "look": "Gold200",
+   "id": "kodak-gold-200",
+   "name": "Kodak Gold 200",
+   "adjust": {
+    "gamma_exponent": 0.7976
+   }
+  },
+  {
+   "look": "Kodak2383",
+   "id": "kodak-2383",
+   "name": "Kodak 2383",
+   "adjust": {}
+  },
+  {
+   "look": "CineStill800T",
+   "id": "cinestill-800t",
+   "name": "CineStill 800T",
+   "adjust": {
+    "gamma_exponent": 0.9727
+   }
+  }
+ ]
+}
