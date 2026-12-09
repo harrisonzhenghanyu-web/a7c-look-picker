@@ -98,7 +98,26 @@ NEED_644 = [
     DEST + "/a7c-look-v3.so",
     DEST + "/look-package.bin",
     DEST + "/active",
+    DEST + "/look-strength.txt",
 ]
+
+# The overlay remembers the strength of every slot in this file, so a slot
+# left at 10 % by an earlier test would show a different picture than the
+# one the package carries.  --reset-strength writes every slot back to 100 %
+# (LOOK_STR_MAX = 10) in the same session.
+STRENGTH_REMOTE = DEST + "/look-strength.txt"
+LOOK_MAX = 18
+LOOK_STR_MAX = 10
+
+
+
+EXTRA_PACKS = []
+
+class _ExtraPack(argparse.Action):
+    """Keep an extra pack in the packs folder of the body as well."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        EXTRA_PACKS.append(str(Path(values).resolve()))
 
 
 def all_packages():
@@ -108,6 +127,7 @@ def all_packages():
     upstream = ROOT / "packages" / "upstream"
     if upstream.is_dir():
         packs += sorted(upstream.glob("*.bin"))
+    packs += [Path(p) for p in EXTRA_PACKS]
     return packs
 
 
@@ -306,6 +326,70 @@ def complete(camera):
         print("  writing the active pointer failed:", exc)
         ok = False
 
+    # --- 4b: put every slot back to 100 % ------------------------------
+    # The overlay remembers the strength of every slot, so a slot left at
+    # 10 % by an earlier test would show a picture the package does not
+    # carry.  Writing the memory here keeps the reset in the same session.
+    if RESET_STRENGTH:
+        print("")
+        print("step 4b: reset the strength memory to 100 %")
+        nl = chr(10)
+        want = ["%d %d" % (slot, LOOK_STR_MAX) for slot in range(1, LOOK_MAX + 1)]
+        text = nl.join(want) + nl
+
+        def read_strength():
+            try:
+                raw = read_remote(camera, STRENGTH_REMOTE).decode("utf-8", "replace")
+            except Exception as exc:  # noqa: BLE001
+                return None, "%s: %s" % (type(exc).__name__, exc)
+            return [l.strip() for l in raw.splitlines() if l.strip()], None
+
+        def write_strength_shell():
+            # FileControl refused this file once on the body, so the native
+            # shell is the fallback: it can write the file the way the
+            # overlay does.
+            dev = camera.dev
+            camera.setTerminalEnable(True)
+            time.sleep(0.6)
+            common.drain(dev, 0.4)
+            try:
+                body = " ".join("'%s'" % line for line in want)
+                out = common.command(dev, "strength",
+                                     "printf '%%s\n' %s > %s"
+                                     % (body, STRENGTH_REMOTE), 45)
+                print("  --- shell write (rc=%s)" % out["exit_code"])
+                return True
+            finally:
+                try:
+                    camera.setTerminalEnable(False)
+                except Exception:  # noqa: BLE001
+                    pass
+
+        got, err = read_strength()
+        if got == want:
+            print("  OK   already %d slots, all at %d %%"
+                  % (len(want), LOOK_STR_MAX * 10))
+        else:
+            try:
+                camera.writeFile(STRENGTH_REMOTE, text.encode("utf-8"))
+                print("  wrote the file with FileControl")
+            except Exception as exc:  # noqa: BLE001
+                print("  the FileControl write failed (%s: %s); trying the "
+                      "native shell" % (type(exc).__name__, exc))
+                try:
+                    write_strength_shell()
+                except Exception as exc2:  # noqa: BLE001
+                    print("  the shell write failed: %s: %s"
+                          % (type(exc2).__name__, exc2))
+            got, err = read_strength()
+            if got == want:
+                print("  OK   %d slots, all at %d %%"
+                      % (len(got), LOOK_STR_MAX * 10))
+            else:
+                print("  DIFF  the strength memory is not at %d %%: %s"
+                      % (LOOK_STR_MAX * 10, got if got is not None else err))
+                ok = False
+
     # --- 5. the modes --------------------------------------------------
     print("")
     print("step 5: check and repair the file modes")
@@ -355,15 +439,21 @@ def complete(camera):
 
 
 SELECTED = DEFAULT_PACKAGE
+RESET_STRENGTH = False
 
 
 def main() -> int:
-    global SELECTED
+    global SELECTED, RESET_STRENGTH
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--package", default=DEFAULT_PACKAGE,
                     help="look package to deploy (default: %(default)s)")
+    ap.add_argument("--extra-pack", action=_ExtraPack, metavar="PATH",
+                    help="keep this pack in the packs folder of the body too")
+    ap.add_argument("--reset-strength", action="store_true",
+                    help="write every slot back to 100 % strength")
     args = ap.parse_args()
+    RESET_STRENGTH = args.reset_strength
     SELECTED = args.package
     pkg = ROOT / SELECTED
     if not pkg.exists():

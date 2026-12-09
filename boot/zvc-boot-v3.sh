@@ -9,6 +9,11 @@ BB=/bin/busybox
 D=/setting/zvc
 exec >>"$D/zvc-boot.log" 2>&1
 echo "=== zvc-boot uptime=$("$BB" cat /proc/uptime)"
+# card probe: is the SD card visible when the boot chain runs?
+echo "--- card probe: mounts"; cat /proc/mounts 2>&1
+echo "--- card probe: /media"; "$BB" timeout 5 ls -l /media 2>&1
+echo "--- card probe: /media/sdcard"; "$BB" timeout 5 ls -l /media/sdcard 2>&1
+echo "--- card probe: block devices"; "$BB" timeout 5 ls -l /dev/mmcblk* 2>&1
 test -f "$D/NO-LUT" && { echo "disabled by NO-LUT"; exit 0; }
 insmod "$D/zvc_fl4.ko" || echo "insmod rc=$?"
 "$BB" chmod 755 "$D/zvc_v3_loader" 2>/dev/null

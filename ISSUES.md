@@ -152,6 +152,36 @@ V3.2 又把 `收起` 改成整条标题栏命中、`LOOK 开/关` 触摸区上�
 协议已就位（见 `docs/02-package-format.md`），缺读卡桥接——`libInfraFsys.so`
 的 ABI 要自己核验。
 
+**2026-12-08 实测证据：机身 Linux 完全看不到 SD 卡。** 开机脚本里的卡探针
+（`boot/zvc-boot-v3.sh`）在**开机那一刻**打印了 `/proc/mounts`：
+
+```
+rootfs / rootfs rw 0 0
+proc /proc proc rw,relatime 0 0
+/dev/nflasha7 / ext2 ro,relatime,errors=continue 0 0
+/dev/nflasha15 /usr ext2 ro,relatime,errors=continue 0 0
+/dev/nflasha10 /tmp vfat rw,...        （= /etc，同一 inode）
+/dev/nflasha3 /system vfat rw,...
+/dev/nflasha2 /setting vfat rw,...
+/dev/nflasha18 /lens vfat rw,...
+/dev/nflasha12 /cert vfat rw,...
+/dev/nflasha11 /log vfat rw,...
+none /sys sysfs rw,relatime 0 0
+none /tmp_ipsec tmpfs rw,...           （另有 /tmp_network、/tmp_bt）
+```
+
+**全是固件自己的 nflash 分区，没有任何 SD/卡设备**；`/media` 不存在。
+服务模式下的补充证据：`/proc/partitions` 只有 `nflasha*` 和 `mmca10`（119 GB，机身
+自己的 eMMC）；`/sys/block/` 里只有 `compswap0 / loop* / mmca10 / nflasha* / ram*`，
+**没有 sda/sdb/sdc/sdd**——`/dev/sda*`、`/dev/ms*` 是 2018 年烤进去的静态节点，背后没有设备。
+
+→ **「L2-lite：开机脚本优先读卡」这条路按当前证据走不通**：脚本里没有任何路径能
+碰到卡的内容。要做机身读卡，只能走 Sony 的专有卡栈（用户态 `libCard` /
+`libInfraFsys` 的 ABI），也就是本条原来记的那件事。
+
+→ **保留 L1（SD 卡只当搬运介质）**：PC 用读卡器把 `.bin` 拷进 `/setting/zvc/packs/`
+（机身 flash），改 `active` 指针，冷启动。整机不碰卡，零风险，这条已经跑通。
+
 ### V3-027 多包并存 / 热切换未实现
 
 现在 `active` 指一个包，换包靠冷启动（内核目录提交后即被封）。热切换需要内核的
@@ -329,6 +359,51 @@ V3.5 复测里用户第一次**按住不放**，bug 才露出来。
 **还差一条真机证据**：本轮 **TRACK 命中 0 次**，用户没碰滑条，
 所以 `look_v3_drag()` 的越界修复目前**只有单测覆盖**。下一轮复测里
 **按住滑条横拖一段再松手**即可封住。
+
+### V3-038 上游 v0.2.1+ 的 3D LUT 在本机没有真机证据
+
+**事实**：机身上游包（`default-18-film`，上游 v0.3.2）里 18 档的 grid405 **逐字段等于上游原件**
+（2026-12-07 独立复算：18/18 档 matrix / coef / gamma96 / grid405 / adjust / flags 全等）。
+但其中 **富士 CC / 富士 NC / 富士 NN 三档用的网格是上游 v0.2.1 之后的新网格**，
+而本机真机验证过的参考（`packages/default-18.bin` 与 `docs/images/demo-family.jpg`）
+用的是**上游 v0.2.0 的旧网格** —— 两者 matrix / coef / gamma96 完全相同，**只有 3D LUT 不同**。
+详见 `docs/05-upstream-looks.md` 第四节之二。
+
+**为什么这仍是个未验证项**：真机验证过的 look 要么网格全 0（FL / FL2 / FL3 / IN / Acros）、
+要么只有 40 个不同格子（ST / PT / NT），要么用的是 v0.2.0 网格 ——
+**上游那套完整 3D LUT 从来没有在 α7C 内核上被渲染过**。
+
+**2026-12-07 新证据（18 档逐档实拍色版）**：把**包内 matrix 三行的和**（决定中性灰
+该往哪边偏）与**实拍中性灰的冷暖方向**对齐，**12 个 matrix 非中性的档里 10 个主导
+偏色通道一致**，另 2 个（GR 正片、Portra400）实测三通道差 ≤2%、落在测量噪声内，
+**没有任何一档与包内数据方向相反**；偏置幅度被 gamma96 压缩到约一半
+（CineStill 800T：矩阵 +35.4% → 实测 +15.9%）。若内核读反了网格通道序，所有带网格的档
+会朝同一方向偏色 —— 实测逐档不同（NC/NN/RA 偏红、GR 正片/CineStill 偏蓝、CC/GR 负片/
+徕卡偏绿）。
+→ **通道序与应用方式正确**：本条从「未验证」降级为「已验证」。剩下的只是新网格与旧网格
+哪个更合口味的**保真度**问题，不是正确性问题。逐档数字属内部校对记录，不随本仓分发。
+
+**处置**：这三档是天然的**单变量 A/B**（只换 3D LUT，其余全同）。两个包都已经在机身
+`packs/` 里：`default-18.bin`（旧网格）与 `default-18-film.bin`（新网格）。
+装一个、拍色版、冷启动、装另一个、拍同一张色版，差值就是 3D LUT 单独贡献的颜色。
+若新网格在真机上明显跑偏，就改用 v0.2.0 那套网格出包。
+
+### V3-039 机身拒绝用 FileControl 覆写 look-strength.txt
+
+**事实**：2026-12-07 装机第一轮调色包时，`deploy_v3_full.py --reset-strength`
+在写 `/setting/zvc/look-strength.txt`（99 B，18 行「槽位 强度」）时被机身拒绝，报错
+`incomplete format`（机身回复的字符串，PC 侧代码栈里没有这一句）。同一会话里其余
+15 个文件（448 B – 38832 B）全部写入并读回校验通过。
+
+**影响**：当时**没有实际损失** —— 机身里的强度记忆本来就是 18 槽全 10
+（`LOOK_STR_MAX = 10` 就是 100%），脚本想写的正是同一份内容。但只要有槽位被留在别的
+强度上（比如 5），就归不回来。
+
+**处置**：`tools/deploy_v3_full.py` 的 step 4b 改成**先读后写**（已经是目标状态就打印
+OK 直接跳过），FileControl 写失败时**改用机身原生 shell**（`printf ... > 文件`）再回读
+校验，回读仍不符才判失败。2026-12-07 的装机结果：包 md5
+`1d4f615ca14542301ee03cf94fe8d1ef`（= `build/tune/film-r1.bin`）写入并读回一致，
+强度记忆 18 槽全 100%。
 
 ### V3-032 整仓禁止商用
 

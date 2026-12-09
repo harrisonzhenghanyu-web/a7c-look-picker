@@ -28,6 +28,15 @@
 | `leica-looks-12-v032.bin` | 26472 | v2 / 12 档 / rec 2204 | `d73eeb747c25c8c538154c4e453461fb6e94e3a26ca2f166531ec4c834c0fc86` |
 | `ricoh-gr3-6-v032.bin` | 13248 | v2 / 6 档 / rec 2204 | `cf291a7caec93055de8f4bbb6e00c41ab1f1cf6761e3e975a82c2e4a119712f6` |
 
+**更早的三代发布件**（2026-12-07 补取，用于追查曲线血统；`v0.2.1` 的两个 bundle 与
+`v0.2.2` 逐字节相同，所以只列一次）：
+
+| 文件 | 字节 | 版本 / 档数 / 记录长度 | SHA-256 |
+| --- | --- | --- | --- |
+| `v0.1.0/looks/bundles/default-18.bin` | 38832 | v1 / 18 档 / rec 2156 | `10324993f97fbacf9772739eb8afb8ac84bbd7f244bb5510ac8b588d3d13484f` |
+| `v0.2.0/looks/bundles/default-18.bin` | 38832 | v1 / 18 档 / rec 2156 | `e42771174752d1acb55c61444ac401e6d3a00a2b8d710c8ac1c2df604f3bec17` |
+| `v0.2.0/looks/bundles/fuji-rfcex-12.bin` | 25896 | v1 / 12 档 / rec 2156 | `a1fed119a85e26b14bdfd1204a9c828d5ee3e4b6c465b4c6fb2c1c54cc5132cf` |
+
 ## 二、为什么不能直接用
 
 | | 本机 v1 内核 | 上游 v0.3.x |
@@ -75,12 +84,62 @@ python tools/fetch_upstream_looks.py --list     # 只看清单
 | 验证 | 基准 | 结果 |
 | --- | --- | --- |
 | 富士包（重训分支） | 上游 v0.2.2 `fuji-rfcex-12-v022.bin` | 转换后 **coef8 / matrix / gamma96 / grid 12/12 逐字节相同**（仅档名字段不同：`Classic Chrome` vs `ClassicChrome`） |
-| 内置档 FL / PT / ST（保留分支） | 本机真机验证过的 `packages/default-18.bin`（与上游 v0.2.2 `default-18` 逐字节相同） | 转换后 **coef8 逐字节相同**，matrix / gamma96 / grid / adjust 也全部相同 |
+| 内置档 FL / PT / ST（保留分支） | 本机真机验证过的 `packages/default-18.bin`（这 8 档索尼内置档与上游 v0.1.0 / v0.2.0 / v0.2.2 的 `default-18` 四个字段组逐字节相同，见下节） | 转换后 **coef8 逐字节相同**，matrix / gamma96 / grid / adjust 也全部相同 |
 | 内置档 IN / NT / SH / FL2 / FL3 | 同上 | **不同**：上游在 v0.3.x 重新拟合过这几档（矩阵与 Gamma 都变了），换用 v0.3.2 包后这几档的画面与旧包不同 —— 这是上游的改动，不是转换误差 |
 | 富士包 v0.3.0 → v0.3.2 | 同包旧版 | 12 档里 8 档被重训（矩阵/Gamma/网格都变），另 4 档因配方重训而不同 |
 
 也就是说：**保留分支已被上游自己的内置档逐字节证实**（FL/PT/ST 三档转换后与
 真机验证过的包完全一样），**重训分支已被上游的旧版富士包逐字节证实**。
+
+> ⚠️ **订正（2026-12-07）**：本节早先把 `packages/default-18.bin` 整包称作
+> 「与上游 v0.2.2 `default-18` 逐字节相同」——**这句话对 8 档富士不成立**。
+> 逐字段复算后的事实是：那 8 档的 matrix / coef / gamma96 与上游 v0.2.2 相同，
+> 但 **grid405 用的是上游 v0.2.0 那一代**。详见下一节。
+
+### 四之二、网格血统：上游在 v0.2.0 → v0.2.1 之间换过 8 档富士的 3D LUT
+
+**逐字段复算的结果**（字段组：matrix / coef / gamma96 / grid405）：
+
+| 我们的包 | 档 | 逐字节相同的上游世代 |
+| --- | --- | --- |
+| `packages/default-18.bin`（V2 真机验证过） | ST / PT / NT / FL / FL2 / FL3 / IN / SH | v0.1.0、v0.2.0、v0.2.2 的 `default-18`（上游从未改过这 8 档） |
+| 同上 | 富士 CC / NC / NN / Astia / Velvia / ProNegHi / ProNegStd / Provia | **v0.2.0** 的 `default-18` 与 `fuji-rfcex-12`（v0.2.2 起只有前三组相同，grid 全变） |
+| 同上 | GR 正片 / GR 负片 | v0.2.2 的 `GR_Positive` / `GR_Negative` |
+| `packages/upstream/default-18-film.bin`（机身当前激活） | 全部 18 档 | v0.3.2 `default-18-film`（上游 v0.3.2 原件逐字段一致） |
+
+**网格差异的量级与性质**（以 8 档富士为例）：
+
+* 逐格 7 bit 通道平均 \|Δ\| ≈ **30**（满量程 127），最大 127；
+* 不是量化误差、**不是轴序置换**（点阵形状 5×9×9 / 9×9×5 / 9×5×9 × 尺寸相容的轴映射 × 通道换序，12 种组合全部不匹配）、
+  **也不是混档**（与任何上游 look 的网格最多只有 8/405 格相同）；
+* 结论：是**另一套 3D LUT**。
+
+**后果，以及一个至今没有真机证据的未验证项**：
+
+* 机身现在跑的是上游 **v0.2.1+ 的新网格**；真机验证过的参考（`packages/default-18.bin`
+  与 `docs/images/demo-family.jpg` 全家福）用的是 **v0.2.0 的旧网格**。
+* 机身这 18 档里，**只有 3 档能做成单变量 A/B**：**富士 CC / 富士 NC / 富士 NN** ——
+  它们的 matrix / coef / gamma96 与旧包**完全相同**，**只有 grid405 不同**。
+  装两个包、拍同一张色版，差值就是 3D LUT 单独贡献的颜色变化。
+  两个包都已经在机身 `packs/` 里（`default-18.bin` 与 `default-18-film.bin`），
+  换包 = 改指针 + 冷启动。
+* 其余 15 档没有单变量对照：机身里就是上游 v0.3.2 的数据；FL2 / FL3 / IN 相对旧包
+  连 matrix / coef / gamma 都改了（上游重训）。
+* ✅ **「上游的 3D LUT 在 α7C 内核上是否正确」—— 2026-12-07 已有真机证据**：
+  18 档逐档实拍色版后，把**包内 matrix 三行的和**（决定中性灰的冷暖方向）与
+  **实拍中性灰方向**对齐：**12 个 matrix 非中性的档里 10 个主导偏色通道一致**，
+  其余 2 个的三通道差 ≤2%（测量噪声内），**没有任何一档与包内数据方向相反**；
+  偏置幅度被 gamma96 压缩到约一半（CineStill 800T：矩阵 +35.4% → 实测 +15.9%）。
+  若内核读反了网格通道序，所有带网格的档会朝同一方向偏色 —— 实测逐档不同，
+  所以**通道序与应用方式正确**。剩下的只是新网格与旧网格哪个更合口味的**保真度**问题。
+  逐档数字与第一轮调整表属内部校对记录，不随本仓分发。
+
+复算方法（主机侧，全离线）：
+
+```
+python tools/proof_color.py verify packages/upstream/default-18-film.bin <上游 v0.3.2 原件>
+python tools/proof_color.py diff   packages/default-18.bin packages/upstream/default-18-film.bin
+```
 
 ## 五、丢掉了什么：两组动态色度
 
