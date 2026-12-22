@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Standalone Fail-Closed SD-Boot Deployer & Uninstaller — Sony ILCE-7C (FW 2.00) v0.5.0.
+"""Standalone Fail-Closed SD-Boot Deployer & Uninstaller — Sony ILCE-7C (FW 2.00) v1.0.1.
 
 ZERO external repository dependencies: only requires Python 3.10+, ./vendor_usb/, ./payloads/,
 ./sd_card_files/, and `pip install -r requirements.txt` (pyusb, libusb-package, pycryptodomex).
@@ -10,7 +10,7 @@ Safety invariants (fail-closed):
   2. Double /version.txt == 39119_05.2021111501 firmware lock before any USB shell action.
   3. Third-party persistent mod conflict guard (exit code 3): aborts before modifying anything if
      unknown lines exist in /etc/ld.so.preload or if /setting/zvc/zvc-boot.sh is present.
-  4. Exact SHA-256 + byte-length verification on all 12 local payloads (6 boot + 6 SD files).
+  4. Exact SHA-256 + byte-length verification on all 13 local payloads (6 boot + 7 SD files, ZH or EN).
   5. Single persistent, single-threaded USB Service Mode session with FileControl readback verify.
   6. 100% reversible: SD card root empty file `A7C_OFF` bypasses plugins temporarily, or
      `--mode uninstall` cleanly removes /etc/ld.so.preload entry and /setting/a7c_boot/.
@@ -19,7 +19,7 @@ Modes:
   --mode verify-local   Offline SHA-256 + USB dependency self-check (ZERO camera contact)
   --mode prepare-sd     Copy /mods/ and /ZVC/ files to SD card directory (preserves existing /ZVC/)
   --mode check-only     Read-only camera firmware, Bluetooth /tmp_bt, and conflict check
-  --mode install        Install/upgrade Stage 2.3.1 boot shell (requires --confirm-install)
+  --mode install        Install/upgrade Stage 2.3.2 boot shell (requires --confirm-install)
   --mode status         Read-only dump of boot shell status, logs, and SD partitions
   --mode uninstall      Remove /setting/a7c_boot/ and clean /etc/ld.so.preload
 """
@@ -114,53 +114,53 @@ class SdFileSpec:
     expected_sha256: str
 
 
-# Locked Stage 2.3.1 Boot Shell payloads (6 files, 64,088 B total)
+# Locked Stage 2.3.2 Boot Shell payloads (6 files, 73,392 B total)
 BOOT_SHELL_ARTIFACTS: tuple[BootArtifactSpec, ...] = (
     BootArtifactSpec(
         rel_src="payloads/boot_shell/a7c_preload.so",
         camera_dest="/setting/a7c_boot/a7c_preload.so",
         mode="755",
         expected_bytes=4876,
-        expected_sha256="1ec462778989084e71c918aada0051a17f05952cd0fa431599616eb0a02f1491",
+        expected_sha256="c8a6e3356763aeef6d096b41f3dbcf240390d740ec47a81aa1e22f0c9c08b25d",
     ),
     BootArtifactSpec(
         rel_src="payloads/boot_shell/a7c_bootd.elf",
         camera_dest="/setting/a7c_boot/a7c_bootd.elf",
         mode="755",
-        expected_bytes=16528,
-        expected_sha256="edb3f4770e5b433c387df953a03ac832d795abe4a8f88cef3af7be7cd97fd803",
+        expected_bytes=18348,
+        expected_sha256="781b743701dafd5fbfa957a22a81e00e6d66bbe534b726ed5c77172bb89f1d42",
     ),
     BootArtifactSpec(
         rel_src="payloads/boot_shell/core.bin",
         camera_dest="/setting/a7c_boot/core.bin",
         mode="644",
-        expected_bytes=13816,
-        expected_sha256="1aa2cf7c56074a6eb5189587d4db5c13d206bb3e1911027095c3d5c2e58829d3",
+        expected_bytes=14756,
+        expected_sha256="8c55dd4dcc3f5d662925514e58dfc215b6edccf5056c405226c00cd1a7de5d6b",
     ),
     BootArtifactSpec(
         rel_src="payloads/boot_shell/mlv2.req",
         camera_dest="/setting/a7c_boot/mlv2.req",
         mode="644",
-        expected_bytes=1204,
-        expected_sha256="c82c08ae6ad6694d369d795d9e041574ab8496afc23b1c21e83b88c01c2a2e1e",
+        expected_bytes=1396,
+        expected_sha256="c6e6bb199dd2e0b3539bfe122a2fed48988574b7094ff90b78bbf5d8a4c8e14e",
     ),
     BootArtifactSpec(
         rel_src="payloads/boot_shell/mlv2_guard",
         camera_dest="/setting/a7c_boot/mlv2_guard",
         mode="755",
-        expected_bytes=13412,
-        expected_sha256="f31dd44b4998af4787d807fc737c4656eec2463ab20742797ddf2be9459ca5b5",
+        expected_bytes=17532,
+        expected_sha256="86b63db49c164b19f67cedc0436c91a7d4edaf159036a495460b7583a93e7849",
     ),
     BootArtifactSpec(
         rel_src="payloads/boot_shell/zvc_fl4.ko",
         camera_dest="/setting/a7c_boot/zvc_fl4.ko",
         mode="644",
-        expected_bytes=14252,
-        expected_sha256="cc8bc5de7c0db6a613d11c8b2556f6ad621f3a865814607bc5153db853649963",
+        expected_bytes=16484,
+        expected_sha256="a23c4f37b155d77d8766ea62cc37d7426e9dfe2eb96935c22e8c1854d76da498",
     ),
 )
 
-# Locked SD card payloads (16 files, 344,788 B total; 6 .mod = 133,260 B <= 600 KiB limit)
+# Locked default ZH SD card payloads (7 files, 157,820 B total; 6 core .mod = 134,080 B <= 600 KiB limit)
 SD_CARD_ARTIFACTS: tuple[SdFileSpec, ...] = (
     SdFileSpec(
         rel_src="sd_card_files/mods/MenuTouchFull.mod",
@@ -171,120 +171,88 @@ SD_CARD_ARTIFACTS: tuple[SdFileSpec, ...] = (
     SdFileSpec(
         rel_src="sd_card_files/mods/LookPicker.mod",
         sd_rel_dest="mods/LookPicker.mod",
-        expected_bytes=63044,
-        expected_sha256="98f4b4738c35ee5670efc8a13a83bb19b6dbbbaa4444913f24b1c48087ed14de",
+        expected_bytes=62988,
+        expected_sha256="1d38e3eba8482c1379d016d93f45f0dc34e4f5e5e14e632f784b5f32b4b69864",
     ),
     SdFileSpec(
         rel_src="sd_card_files/mods/AspectCrop.mod",
         sd_rel_dest="mods/AspectCrop.mod",
-        expected_bytes=24336,
-        expected_sha256="a03b643dd2c9d3bfaf3ad611d2a969665fa7523f4fe9a0d15aa6097b9cb1c8e7",
+        expected_bytes=27032,
+        expected_sha256="d23d3fccc317f7200ec544270d0dfdd519e3cde41ca245fccaf0a69555f33312",
     ),
     SdFileSpec(
         rel_src="sd_card_files/mods/ShutterSound.mod",
         sd_rel_dest="mods/ShutterSound.mod",
-        expected_bytes=13732,
-        expected_sha256="80c356b1768e7ac004567eda609c6c894ac6f89983bdcedfd7159101bd02be6d",
+        expected_bytes=14272,
+        expected_sha256="661948dc2453097f3273e966979c284913540cabf2a2dc520298e53a936ffc0a",
     ),
     SdFileSpec(
         rel_src="sd_card_files/mods/ScreenCal.mod",
         sd_rel_dest="mods/ScreenCal.mod",
-        expected_bytes=16516,
-        expected_sha256="f31f2f1008ec1aad995863f9a439f06c7c9e02ce40b12233a93fd3de9e64129f",
+        expected_bytes=17276,
+        expected_sha256="c933868c2ea39a805d7c4ded2470cb831f6c6e464e9fd056757f6b3a15525b5a",
     ),
     SdFileSpec(
-        rel_src="sd_card_files/mods/FocusBracket.mod",
-        sd_rel_dest="mods/FocusBracket.mod",
-        expected_bytes=4064,
-        expected_sha256="85bd300114b9d590b24540a4466fb4dcee16eea333b877a19396987958f18740",
+        rel_src="sd_card_files/mods/RearLcd60fps.mod",
+        sd_rel_dest="mods/RearLcd60fps.mod",
+        expected_bytes=944,
+        expected_sha256="b82f327d2fb9d47157b8051d23731695651d466d66c8abbf3e9cb9fe9babd07a",
     ),
     SdFileSpec(
-        rel_src="sd_card_files/ZVC/索尼-10款.bin",
-        sd_rel_dest="ZVC/索尼-10款.bin",
-        expected_bytes=21584,
-        expected_sha256="a1191d20613c9a433ff8c6806c145773b96772255c5a18bf44474a4ed475416d",
-    ),
-    SdFileSpec(
-        rel_src="sd_card_files/ZVC/富士-12款.bin",
-        sd_rel_dest="ZVC/富士-12款.bin",
-        expected_bytes=25896,
-        expected_sha256="aea11c73fc5b6d1c4e303d29f83c6db45206c50ff3f9a45fdc9860e3b4bdb7ee",
-    ),
-    SdFileSpec(
-        rel_src="sd_card_files/ZVC/徕卡-12款.bin",
-        sd_rel_dest="ZVC/徕卡-12款.bin",
-        expected_bytes=25896,
-        expected_sha256="138d6b676248da3f53997fcfad4f865f9aca6914f2ac576329ca908a7f299b32",
-    ),
-    SdFileSpec(
-        rel_src="sd_card_files/ZVC/柯达-14款.bin",
-        sd_rel_dest="ZVC/柯达-14款.bin",
-        expected_bytes=30208,
-        expected_sha256="48228867a0b875ae7aaa90e8d3857e0dfe99234a6d7a997a6ca2aa5f9c254692",
-    ),
-    SdFileSpec(
-        rel_src="sd_card_files/ZVC/理光-6款.bin",
-        sd_rel_dest="ZVC/理光-6款.bin",
-        expected_bytes=12960,
-        expected_sha256="630eb3deb861b3c79a59c14a363d63859fdd82ea19d137a0138d7cf674a9204a",
-    ),
-    SdFileSpec(
-        rel_src="sd_card_files/ZVC/索尼理光扩展-11款.bin",
-        sd_rel_dest="ZVC/索尼理光扩展-11款.bin",
+        rel_src="sd_card_files/ZVC/a7c_extra_11.bin",
+        sd_rel_dest="ZVC/a7c_extra_11.bin",
         expected_bytes=23740,
-        expected_sha256="3abfd10cf09fe47ecfc692466058b2e6b3e38166d50da415aa54e7d05dcdae56",
-    ),
-    SdFileSpec(
-        rel_src="sd_card_files/ZVC/我们的混合-18款.bin",
-        sd_rel_dest="ZVC/我们的混合-18款.bin",
-        expected_bytes=38832,
-        expected_sha256="c2918b7b3a70574ae6f1cffed82ec5b7e9261adbb27af28e0c7b3e1159b6c705",
-    ),
-    SdFileSpec(
-        rel_src="sd_card_files/ZVC/哈苏-5款.bin",
-        sd_rel_dest="ZVC/哈苏-5款.bin",
-        expected_bytes=10804,
-        expected_sha256="340beb5c93ad073f15122eb9d19f98511e6f43a5b87eb6066ba1f990d351830b",
-    ),
-    SdFileSpec(
-        rel_src="sd_card_files/ZVC/阿莱-2款.bin",
-        sd_rel_dest="ZVC/阿莱-2款.bin",
-        expected_bytes=4336,
-        expected_sha256="e66ebbd66aeaad32ac2d9f87aade499ad5fc2abe013808ec803b021006696ef9",
-    ),
-    SdFileSpec(
-        rel_src="sd_card_files/ZVC/星星推荐-8款.bin",
-        sd_rel_dest="ZVC/星星推荐-8款.bin",
-        expected_bytes=17272,
-        expected_sha256="dd5478868e6fc8e59db2cd00a80aae4e04b2c75818483ed78b01699d9a9c4041",
+        expected_sha256="87cba169eec82cf29cb2d0b55c0dfddcb1409768767785aa3459a8f5ddf58dc3",
     ),
 )
 
+# Locked EN SD card payloads (7 files, 157,520 B total; 6 core .mod = 133,780 B <= 600 KiB limit)
+SD_CARD_ARTIFACTS_EN: tuple[SdFileSpec, ...] = (
+    SdFileSpec(
+        rel_src="sd_card_files/mods/MenuTouchFull.mod",
+        sd_rel_dest="mods/MenuTouchFull.mod",
+        expected_bytes=11568,
+        expected_sha256="1962fdc381ca24bc5be502c3d715cf2b3fbdb7ab30c849845735e6eb04346959",
+    ),
+    SdFileSpec(
+        rel_src="sd_card_files/mods/LookPicker.mod",
+        sd_rel_dest="mods/LookPicker.mod",
+        expected_bytes=62872,
+        expected_sha256="429967df9b1683c83e52630e95ca56cb01996385ef082d8a56d0969cc59a7e3c",
+    ),
+    SdFileSpec(
+        rel_src="sd_card_files/mods/AspectCrop.mod",
+        sd_rel_dest="mods/AspectCrop.mod",
+        expected_bytes=26944,
+        expected_sha256="efc2332b075d7205ea39eef95504c151abdab14a59f2b3123d18c1ce243593ef",
+    ),
+    SdFileSpec(
+        rel_src="sd_card_files/mods/ShutterSound.mod",
+        sd_rel_dest="mods/ShutterSound.mod",
+        expected_bytes=14212,
+        expected_sha256="0e03199b3ea8e417f9a56a4371229462a70dc93d0ccf23198989ced71b8b8a13",
+    ),
+    SdFileSpec(
+        rel_src="sd_card_files/mods/ScreenCal.mod",
+        sd_rel_dest="mods/ScreenCal.mod",
+        expected_bytes=17240,
+        expected_sha256="bfbb66858c0beb090694864e104a3f08af6ed1cd4e48830ff0805ec17f1e943e",
+    ),
+    SdFileSpec(
+        rel_src="sd_card_files/mods/RearLcd60fps.mod",
+        sd_rel_dest="mods/RearLcd60fps.mod",
+        expected_bytes=944,
+        expected_sha256="84ad785624e4fe9ee1bd439749f483770248422f6b733694e082bc689b697398",
+    ),
+    SdFileSpec(
+        rel_src="sd_card_files/ZVC/a7c_extra_11.bin",
+        sd_rel_dest="ZVC/a7c_extra_11.bin",
+        expected_bytes=23740,
+        expected_sha256="87cba169eec82cf29cb2d0b55c0dfddcb1409768767785aa3459a8f5ddf58dc3",
+    ),
+)
 
-# Upstream firmware keeps at most 12 packs in /ZVC/ and silently drops the rest.
-MAX_ZVC_PACKS = 12
-
-
-def _scan_zvc_packs(zvc_dir: Path) -> list[dict]:
-    """Hash every existing /ZVC/*.bin on the card (name, size, sha256)."""
-    entries: list[dict] = []
-    if not zvc_dir.is_dir():
-        return entries
-    for path in sorted(zvc_dir.iterdir(), key=lambda p: p.name):
-        if not path.is_file() or path.suffix.lower() != ".bin":
-            continue
-        try:
-            blob = path.read_bytes()
-        except OSError:
-            continue
-        entries.append(
-            {
-                "name": path.name,
-                "bytes": len(blob),
-                "sha256": hashlib.sha256(blob).hexdigest(),
-            }
-        )
-    return entries
+_EN_LOOK_PICKER_SHA256 = "429967df9b1683c83e52630e95ca56cb01996385ef082d8a56d0969cc59a7e3c"
 
 
 def validate_boot_dest(path: str) -> str:
@@ -320,8 +288,38 @@ def _verify_file_spec(path: Path, expected_bytes: int, expected_sha256: str) -> 
     return data
 
 
+def _resolve_sd_artifact_specs(base_dir: Path, lang: str = "auto") -> list[SdFileSpec]:
+    if lang not in ("auto", "zh", "en"):
+        raise ValueError(f"Unsupported lang: {lang!r} (expected auto, zh, or en)")
+    selected_lang = lang
+    if selected_lang == "auto":
+        lp_path = base_dir / "sd_card_files" / "mods" / "LookPicker.mod"
+        if lp_path.is_file() and hashlib.sha256(lp_path.read_bytes()).hexdigest() == _EN_LOOK_PICKER_SHA256:
+            selected_lang = "en"
+        else:
+            selected_lang = "zh"
+    if selected_lang == "zh":
+        return list(SD_CARD_ARTIFACTS)
+    use_en_subdir = (base_dir / "sd_card_files_en" / "mods").is_dir()
+    resolved: list[SdFileSpec] = []
+    for spec in SD_CARD_ARTIFACTS_EN:
+        if use_en_subdir and spec.sd_rel_dest.startswith("mods/"):
+            resolved.append(
+                SdFileSpec(
+                    rel_src=f"sd_card_files_en/{spec.sd_rel_dest}",
+                    sd_rel_dest=spec.sd_rel_dest,
+                    expected_bytes=spec.expected_bytes,
+                    expected_sha256=spec.expected_sha256,
+                )
+            )
+        else:
+            resolved.append(spec)
+    return resolved
+
+
 def load_and_verify_all(
     base_dir: Path = BASE_DIR,
+    lang: str = "auto",
 ) -> tuple[list[tuple[BootArtifactSpec, bytes]], list[tuple[SdFileSpec, bytes]]]:
     boot_loaded: list[tuple[BootArtifactSpec, bytes]] = []
     for spec in BOOT_SHELL_ARTIFACTS:
@@ -329,8 +327,9 @@ def load_and_verify_all(
         data = _verify_file_spec(base_dir / spec.rel_src, spec.expected_bytes, spec.expected_sha256)
         boot_loaded.append((spec, data))
 
+    sd_specs = _resolve_sd_artifact_specs(base_dir, lang=lang)
     sd_loaded: list[tuple[SdFileSpec, bytes]] = []
-    for spec in SD_CARD_ARTIFACTS:
+    for spec in sd_specs:
         data = _verify_file_spec(base_dir / spec.rel_src, spec.expected_bytes, spec.expected_sha256)
         sd_loaded.append((spec, data))
 
@@ -416,13 +415,13 @@ def normalize_sd_dir(raw: str) -> Path:
     return Path(cleaned)
 
 
-def prepare_sd_card(sd_dir: Path | str, base_dir: Path = BASE_DIR) -> dict:
+def prepare_sd_card(sd_dir: Path | str, base_dir: Path = BASE_DIR, lang: str = "auto") -> dict:
     """Copy /mods/ and /ZVC/ payloads onto an SD card root while preserving existing /ZVC/ files."""
     sd_dir = normalize_sd_dir(str(sd_dir))
     if not sd_dir.is_dir():
         raise FileNotFoundError(f"SD card root directory does not exist: {sd_dir}")
 
-    _, sd_loaded = load_and_verify_all(base_dir)
+    _, sd_loaded = load_and_verify_all(base_dir, lang=lang)
     mods_dir = sd_dir / "mods"
     zvc_dir = sd_dir / "ZVC"
     mods_dir.mkdir(parents=True, exist_ok=True)
@@ -445,32 +444,7 @@ def prepare_sd_card(sd_dir: Path | str, base_dir: Path = BASE_DIR) -> dict:
         )
 
     existing_zvc = sorted(p.name for p in zvc_dir.iterdir() if p.is_file())
-
-    # A stale copy of one of the new packs under another name (e.g. the retired
-    # a7c_extra_11.bin) would waste one of the 12 /ZVC/ slots, so flag it by hash.
-    new_packs = {
-        spec.expected_sha256: Path(spec.sd_rel_dest).name
-        for spec, _ in sd_loaded
-        if spec.sd_rel_dest.replace("\\", "/").upper().startswith("ZVC/")
-    }
-    duplicates: list[dict] = []
-    for entry in _scan_zvc_packs(zvc_dir):
-        target = new_packs.get(entry["sha256"])
-        if target and target != entry["name"]:
-            duplicates.append({"name": entry["name"], "same_as": target, "bytes": entry["bytes"]})
-
-    pack_names = sorted(
-        p.name for p in zvc_dir.iterdir() if p.is_file() and p.suffix.lower() == ".bin"
-    )
-    return {
-        "sd_root": str(sd_dir),
-        "copied": copied,
-        "zvc_files": existing_zvc,
-        "zvc_packs": pack_names,
-        "zvc_pack_count": len(pack_names),
-        "zvc_duplicates": duplicates,
-        "zvc_limit": MAX_ZVC_PACKS,
-    }
+    return {"sd_root": str(sd_dir), "copied": copied, "zvc_files": existing_zvc}
 
 
 def configure_libusb(backend_mode: str = "auto") -> str:
@@ -770,8 +744,9 @@ def run_session(
     sd_dir: str,
     confirm_install: bool,
     out_log: Path | None,
+    lang: str = "auto",
 ) -> int:
-    boot_loaded, sd_loaded = load_and_verify_all()
+    boot_loaded, sd_loaded = load_and_verify_all(lang=lang)
     boot_total = sum(len(d) for _, d in boot_loaded)
     sd_total = sum(len(d) for _, d in sd_loaded)
     print(
@@ -786,45 +761,11 @@ def run_session(
         except ValueError:
             print("[ERROR] --sd-dir is required for --mode prepare-sd (e.g. --sd-dir F:\\)", file=sys.stderr)
             return 1
-        res = prepare_sd_card(target_sd)
+        res = prepare_sd_card(target_sd, lang=lang)
         print(f"[PASS] SD card prepared at {res['sd_root']}:", flush=True)
         for item in res["copied"]:
             print(f"  {item['dest']} ({item['bytes']} B, sha256={item['sha256'][:16]}...)", flush=True)
         print(f"  Existing /ZVC/ files preserved: {res['zvc_files']}", flush=True)
-
-        print("", flush=True)
-        print(
-            f"[ZVC] /ZVC/ now holds {res['zvc_pack_count']} pack(s); the camera keeps at most {res['zvc_limit']}.",
-            flush=True,
-        )
-        for name in res["zvc_packs"]:
-            print(f"  - {name}", flush=True)
-        if res["zvc_duplicates"]:
-            print("", flush=True)
-            print("[WARN] These card files have the same content as a pack in this package:", flush=True)
-            for dup in res["zvc_duplicates"]:
-                print(
-                    f"  - {dup['name']} is identical to {dup['same_as']} -> delete {dup['name']} from the card",
-                    flush=True,
-                )
-        if res["zvc_pack_count"] > res["zvc_limit"]:
-            print("", flush=True)
-            print(
-                f"[WARN] {res['zvc_pack_count']} packs exceed the {res['zvc_limit']}-pack limit of the camera.",
-                flush=True,
-            )
-            print("       The camera DROPS the extra packs silently at boot, so some packs listed", flush=True)
-            print("       above will never show up in the camera LookPicker.", flush=True)
-            print(
-                f"       Delete packs until at most {res['zvc_limit']} remain on the card, then run this mode again.",
-                flush=True,
-            )
-
-        print("", flush=True)
-        print("[NEXT] 1. Safely eject the SD card from the reader and put it back into the camera.", flush=True)
-        print("[NEXT] 2. Turn the camera off, then remove the battery for 30 seconds to force a cold boot.", flush=True)
-        print("[NEXT] 3. Power on, wait 10-20 seconds, then press MENU: the LookPicker entry only appears after a cold boot.", flush=True)
-        print("[NEXT] If this card was never written by this tool, run --mode prepare-sd with the card drive letter first.", flush=True)
         return 0
 
     senserShellCommand, zve10_senser = _import_usb_transport()
@@ -988,13 +929,6 @@ def run_session(
         return 2
 
     print(f"[PASS] {mode} complete.", flush=True)
-    if mode == "install":
-        print("", flush=True)
-        print("[NEXT] The boot shell is installed, but /mods/ and /ZVC/ live on the SD card:", flush=True)
-        print("[NEXT] 1. Put the prepared SD card (--mode prepare-sd) back into the camera.", flush=True)
-        print("[NEXT] 2. Turn the camera off, then remove the battery for 30 seconds to force a cold boot.", flush=True)
-        print("[NEXT] 3. Power on, wait 10-20 seconds, then press MENU to reach the LookPicker.", flush=True)
-        print("[NEXT] If the SD card was never written, run --mode prepare-sd with the card drive letter first.", flush=True)
     if out_log is not None:
         print(f"[a7c-sd-boot] Audit log saved to: {out_log}", flush=True)
     return 0
@@ -1002,7 +936,7 @@ def run_session(
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        description="Sony ILCE-7C (FW 2.00) SD-Boot Standalone Deployer & Uninstaller (v0.5.0)"
+        description="Sony ILCE-7C (FW 2.00) SD-Boot Standalone Deployer & Uninstaller (v1.0)"
     )
     ap.add_argument(
         "--mode",
@@ -1010,6 +944,12 @@ def main(argv: list[str] | None = None) -> int:
         default="verify-local",
     )
     ap.add_argument("--sd-dir", default="", help="Target SD card root path for --mode prepare-sd (e.g. F:\\)")
+    ap.add_argument(
+        "--lang",
+        choices=("auto", "zh", "en"),
+        default="auto",
+        help="Core .mod language pack (auto-detects sd-boot-en.zip; use --lang en from git sparse-checkout)",
+    )
     ap.add_argument(
         "--confirm-install",
         action="store_true",
@@ -1038,6 +978,7 @@ def main(argv: list[str] | None = None) -> int:
         sd_dir=args.sd_dir,
         confirm_install=args.confirm_install,
         out_log=log_path,
+        lang=args.lang,
     )
 
 

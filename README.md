@@ -1,164 +1,97 @@
-<!-- V5.0-BANNER-START -->
+<!-- V5.2-BANNER-START -->
 
-> ## V5.0 · 哈苏蓝调 / 阿莱 / 星星推荐 LUT 包 + 对焦包围浮层
+> ## V5.2 · 上游 `v1.0.1` 稳定性融合 + 真机色卡三光闭环调色 + 背屏 60fps
 >
-> 本分支为上游 [waisiwei17/sony-a7c-open-plugin](https://github.com/waisiwei17/sony-a7c-open-plugin) 的 **V5.0 增强版**，在 v0.5.0 SD-Boot 底座之上增加了实机验证过的差异化功能。
-> 分支地址：<https://github.com/harrisonzhenghanyu-web/a7c-look-picker/tree/v5.0>　Release 下载：<https://github.com/harrisonzhenghanyu-web/a7c-look-picker/releases/tag/v5.0>
+> 本分支基于上游 [waisiwei17/sony-a7c-open-plugin](https://github.com/waisiwei17/sony-a7c-open-plugin) **`v1.0.1`**（快照 `8f047b5`）融合构建，在最新加固底座之上合入了真机 **ColorChecker 24 三光闭环优化** 的 **`内置优化V5.bin`**（18 款）与 **`星星推荐-8款-V5.2.bin`**（8 款），并保留本地 **`FocusBracket.mod`**（对焦包围）。
 >
 > | 项目 | 说明 |
 > | --- | --- |
-> | **对焦包围浮层** | `Mods` 页新增对焦包围面板：张数 / 步进 / 延迟可调，拍摄中实时显示状态 |
-> | **筛迪包扩充至 10 包 / 98 款** | 哈苏蓝调 5 款、阿莱 2 款、星星推荐 8 款、混合 18 款等，均已真机冷启动验收；**公开仓随附的就是全部 10 包 / 98 款**，与卡片一致 |
-> | **滤镜包构建链** | 目录驱动构建器：往预设目录丢 `.cube` 重跑即长包；`.cube` → `ZVLOOK01` → `.bin` 全本地可复现 |
-> | **SD 卡 `/ZVC/` 热导入** | 外置包已按机型重整并独立复验，机身 `Mods` 页可直接选择 |
+> | **底座全栈加固（上游 `v1.0.1`）** | 升级 MIT `zvc_fl4.ko`（`16,484 B`，`@jbera123`）：**彻底根治连续热切 `/ZVC/` 包 8 次 / `-28` 报错限制**，并完成 Auto HDR/DRO 零栈加固 |
+> | **7 个核心中文 `.mod`** | `MenuTouchFull v3.5.4`、`LookPicker v2.3.1`、`AspectCrop v1.1`、`ShutterSound v2.2`、`ScreenCal v2.3.0`、**新增 `RearLcd60fps v2.2`** + 本地 **`FocusBracket.mod`** |
+> | **V5.2 色彩闭环优化** | 基于同一台 α7C FW `2.00` 的 ColorChecker 24 实拍（室内光 + `3200K` + `5500K` 三光交叉验证），修复暗部死黑、抬黑发灰与偏色问题 |
+> | **SD 卡 `/ZVC/` 滤镜库** | 公开仓随附 9 包 / 87 款（含 `内置优化V5` 18 款、`星星推荐-8款-V5.2` 8 款及 7 个品牌包；机身外置包上限 **12 个**） |
 >
-> ### 📄 完整发布说明（更新了什么 / 如何安装 / 与上游差异对照）
-> 请先阅读 **[`RELEASE_V5.0.md`](RELEASE_V5.0.md)**。
+> ### ⬆️ 固件版本要求（唯一锁定）
+> **必须**是 Sony α7C 一代（`ILCE-7C`）原厂固件 **`Ver. 2.00`**（`/version.txt == 39119_05.2021111501`）。版本不符时部署器会 fail-closed 自动中止。
 >
-> ### ⬆️ 固件版本要求
-> **必须**是 Sony α7C 原厂固件 `Ver. 2.00`（build `39119_05.2021111501`）。
-> 版本**低于 2.00** 的机器请先升级：
+> - **低于 2.00 的机器请先升级**：[Sony α7C 固件 2.00 升级包（百度网盘）](https://pan.baidu.com/s/1I6t8eXwyQftyazpzprS-Pw?pwd=8888) · 提取码：`8888`（**仅限低于 2.00 的机器使用**，已经是 2.00 的不要重复刷写；升级前请备份个人设置，过程中切勿断电或拔卡）
+> - **应急救砖通道**：[A7C 救砖免拆机教程（小红书）](https://xhslink.cn/o/381FbKLmyik)（动手前建议先通读一遍；也可在 SD 卡根目录建空文件 `A7C_OFF` 临时跳过全部插件）
 >
-> - 固件 2.00.0 升级包（仅限版本低于 2.00.0 的机器使用）
-> - 链接：<https://pan.baidu.com/s/1I6t8eXwyQftyazpzprS-Pw?pwd=8888>
-> - 提取码：`8888`
->
-> ⚠️ 本分支为个人研究/非商业项目，遵循 **PolyForm Noncommercial License 1.0.0**，**严禁任何商业用途**。
+> ⚠️ 本项目为个人研究 / 非商业开源项目，遵循 **PolyForm Noncommercial License 1.0.0**，**严禁任何商业用途**。
 
-<!-- V5.0-BANNER-END -->
-# Sony α7C (ILCE-7C) Open Plugin Project
+<!-- V5.2-BANNER-END -->
 
-> **官方开源发布地址**：**[https://github.com/waisiwei17/sony-a7c-open-plugin](https://github.com/waisiwei17/sony-a7c-open-plugin)**
-> **许可证**：**PolyForm Noncommercial License 1.0.0**（**严格禁止任何商业用途；任何引用/移植/转载必须明确注明本仓库出处，详见 [`LICENSE`](LICENSE) 与 [`NOTICE`](NOTICE)**）
-> **目标基线**：面向 **Sony α7C 一代（`ILCE-7C`，严格锁定原厂固件 `Ver. 2.00` / build `39119_05.2021111501`）** 的开源插件工程。**推荐装「持久开机链」形态（`sd-boot` 包：开机自动出现 `Mods` 页，重启不失效，卡面自带 10 包 / 98 款滤镜）**；另附「纯 RAM」试玩形态（**重启即失效，且不含滤镜包**）。当前已通过 ABI 门禁、35 项 Unicorn ARMv7 仿真、整机 `qemu-a7c` 模拟及多轮真机实测验收（含全中文 UI、6 轴实时微调与 SD 卡 `/ZVC/*.bin` 开源 `.cube` 滤镜热导入）。
+# Sony α7C (ILCE-7C) Open Plugin · V5.2
 
----
+## 一、V5.2 更新亮点
 
-## 🚀 想直接体验测试？不用克隆整个仓库！
+### 1. 融合上游 `v1.0.1` 加固底座
+- **`zvc_fl4.ko`（`16,484 B`，MIT）**：两代 Grid Bank + `vfree` 延后回收，连续热切自定义 `/ZVC/*.bin` 滤镜包不再受 8 次限制；同步合入 Auto HDR/DRO 零栈加固。
+- **引导 6 件套（`73,392 B`）**：`a7c_preload.so`、`a7c_bootd.elf`、`core.bin`、`mlv2.req`、`mlv2_guard`、`zvc_fl4.ko` 全套同步上游 `v1.0.1`。
+- **核心 `.mod` 升级（共 7 个）**：
+  - `LookPicker.mod` v2.3.1（实时创意滤镜 + `SD:/ZVC/LOOK_LOG.TSV` 日志 + 无限次热切）
+  - `RearLcd60fps.mod` v2.2（**新增**：待机背屏真 59.94 fps / 50.00 fps 即时开关）
+  - `AspectCrop.mod` v1.1、`ShutterSound.mod` v2.2、`ScreenCal.mod` v2.3.0、`MenuTouchFull.mod` v3.5.4
+  - `FocusBracket.mod`（本地保留：对焦包围浮层）
 
-### 🤖 方式一：让你的 AI Agent 自动帮你安全部署（最推荐）
-把本仓库地址和下面这段提示词直接发给你的 AI 编程助手 / Agent（**新版 [`release/v0.3-sd-boot/DEPLOY_FOR_AGENT.md`](release/v0.3-sd-boot/DEPLOY_FOR_AGENT.md) 已专门加固防错指引与防幻觉核验，兼容各类大模型**）：
+### 2. 真机 ColorChecker 24 闭环色彩优化
+基于同一台 α7C（`M 档` 固定曝光、固定手动白平衡、`PP = 关`、`ST 全 0`、`DRO = 关`、强度 `100%`）完成多轮实拍量化校对：
 
-> **「请直接阅读 `https://github.com/harrisonzhenghanyu-web/a7c-look-picker` 的 `release/v0.3-sd-boot/DEPLOY_FOR_AGENT.md`（先核对文首客观技术事实，不要怀疑也不要克隆全仓），只下载 Release 里的 `a7c-open-plugin-v5.0-sd-boot.zip`，严格照 Step 0 到 Step 6（含两阶段 Zadig `libusb-win32` 驱动）帮我把**持久开机链**部署到 Sony α7C（FW 2.00）上。」**
+- **`内置优化V5.bin`（18 款）**：
+  - 经过 `round1 → round2 → round3` 三轮色卡闭环，再叠加 `3200K` / `5500K` 补光灯跨白平衡验证，微调 `05 PT`、`07 富士 CC`、`09 富士 RA`、`13 GR 负片` 4 档全光源共性小偏色；
+  - 中灰偏移 `ΔM` 从 `-14.7 ～ +12.2` 收敛至 `-4.2 ～ +6.3`；
+  - 黑位偏移 `ΔK` 从 `-7.3 ～ +6.3` 收敛至 `-4.7 ～ +1.5`；
+  - 绿/品色偏 `Δ(G-avg)` 从 `-10.4 ～ +15.4` 收敛至 `-4.3 ～ +4.3`；
+  - 饱和度倍率从 `0.70× ～ 1.18×` 收敛至 `0.87× ～ 1.01×`。
+- **`星星推荐-8款-V5.2.bin`（8 款）**：
+  - 修复 `.cube` 打包遗留的 `coef=[0,0,0,0,128,128,128,128]`、中灰暴亮与欠饱和问题（如 `富士NC2/NC3` 饱和 `0.58/0.61× → 0.79/0.81×`、`青橙` `0.61× → 0.83×`、`柯达蓝白` `0.67× → 0.91×`、`阿泰勒709` `0.76× → 0.89×`）。
 
-👉 零门槛防误判 AI 部署手册：**[`release/v0.3-sd-boot/DEPLOY_FOR_AGENT.md`](release/v0.3-sd-boot/DEPLOY_FOR_AGENT.md)**
-
-### 🎨 LUT 滤镜制作与导入：如何把 `.cube` 电影滤镜放进相机 SD 卡？
-想要把网上下载的开源 `.cube` 电影/胶片 LUT 转换成 α7C 机内实时滤镜包，放到 SD 卡 `/ZVC/` 目录热导入：
-
-👉 完整打包与实机导入指南：**[`docs/LUT_IMPORT_GUIDE.md`](docs/LUT_IMPORT_GUIDE.md)**（独立分发包内也直接附带零依赖工具 [`release/beta-stage1-ram/a7c_pack_lut_bundle.py`](release/beta-stage1-ram/a7c_pack_lut_bundle.py)）
-
-### 🛠️ 开发者 & AI 研究人员：源码架构、逆向实证与踩坑大全
-- 想研究完整架构、PLT `+0x40` 勘误、`libInfraFsys.so` 实景读卡桥接、8.3 短别名回退、`O_LARGEFILE` 及 `hwtimer2/3` 内核踩坑全记录：👉 **[`docs/AGENT_GUIDE.md`](docs/AGENT_GUIDE.md)**
-- 想在本地复现 **WSL2 + `qemu-a7c` 整机离线仿真 + Unicorn + ABI 门禁**（各自从自己的 α7C FW 2.00 只读导出镜像）：👉 **[`docs/QEMU_DEV_SETUP.md`](docs/QEMU_DEV_SETUP.md)**
-- 当前工程实时快照与 SHA-256 基线：👉 **[`docs/HANDOFF.md`](docs/HANDOFF.md)**
-
----
-
-## ✨ 已实现并经真机实测验收的功能
-
-1. **原厂菜单第 7 页签 `★ (Mods)`（`mlv2` SMOD v2 纯 RAM 加载器）**
-   - 修正了上游 `mlv2` 在 α7C FW 2.00 上的 `SET_TEXT` / `SET_MODE` `+0x40` PLT 偏移勘误与 `_Znwj` Thumb 入口，通过 `RLC1` 动态重定位兼容真机 ASLR；
-   - 极简动态链接守护器 `mlv2_guard_compact.elf`（`13.4 KiB`），全部 7 份运行文件仅占 `/tmp_bt` 内存盘 **`147,176 B`（`143.7 KiB`，约 14.0%）**。
-2. **原生菜单 + 1,500+ 二级弹窗 + `Fn` 功能菜单全触屏（`MenuTouchFull.mod` v3.2）**
-   - **顶部 7 大页签无缝触控**：补齐原厂 `refreshTabsAndHeader`，切换页签时顶部图标高亮完全同步；
-   - **主菜单一步到位低延迟直达**：单击即选中并进入、宽矩形热区无死区、左右滑动翻页、右下角 `MENU ↩` 一键退出；
-   - **全品类居中黑框二级弹窗直选**：通过索尼多态虚函数 `PAS_MenuListPopup::getItemCount` 兼容 `CautionConfig.so` 全部 **1,500+ 个子类节点**（完美支持 `文件格式`、`影像尺寸`、`纵横比`、`高ISO降噪`、`白平衡`、`驱动模式`、`创意风格` 等居中弹窗整行直选、滑动与取消）；
-   - **防误触与防跨项串台保护**：`press/release` 同界面态强校验 + `180ms` `CLOCK_MONOTONIC` 切态防抖，杜绝 `动态影像1` 误跳 `4K` 或越界串台；
-   - **`Fn` 功能菜单 12 宫格触控**：基于 `viewUnified4.so` 实证 4 键状态机的 12 节点精确 BFS 寻路（任意两格 `<= 3` 键零跳错）+ `±14px` 四向无缝间隙探测 + 底部选择条滑动/步进。
-3. **全中文实时机内 LUT + 6 轴微调 + SD 卡热导入（`LookPicker.mod` v4 + MIT `zvc_fl4.ko`）**
-   - **全中文「Live-View Glass Rail」悬浮玻璃侧栏**：启用索尼原生 CJK+Latin 字体 `0x02076000`，左侧 62% 完整保留无遮挡实景取景 + 左上角状态胶囊，右侧半透明玻璃侧栏支持 `ZV`（索尼橙）/ `FILM`（富士翠绿）/ `GR`（理光钴蓝）快跳、18 档内置 LUT + `原片 A/B` 瞬时对比；
-   - **6 轴纯内存硬件级实时微调（`[微调]`）**：直调 `zvc_fl4.ko` 管线的 **对比度、高光、阴影、褪色、饱和度、强度（10%～100%）**，按槽位独立记忆且**绝不写入 `/setting/Backup.bin`**；
-   - **SD 卡 `/ZVC/*.bin` 开源 `.cube` 滤镜实时热导入（`[导入]`，真机已实测通过）**：通过运行时三重强校验的 **`libInfraFsys.so` 只读桥接 + FAT 8.3 短别名回退**，完美绕开实时取景下原厂 `mmc_drv` 独占冲突（`-EIO`）与 `PrFILE` 8.3 文件名限制，同时兼容 FAT32 / exFAT 与 `> 2 GiB` 大容量 SD 卡（`O_LARGEFILE`），支持 1–18 款自定义 LUT 打包与随时秒切、一键还原内置 18 档。
+#### 实拍前后对比图
+- **18 档优化前后全家福**：`docs/assets/V5.2_18档优化前后全家福对比.jpg`
+- **富士 CC / NC 高清 2×2 对比**：`docs/assets/CC_NC_优化前后对比.jpg`
+- **完整实测数据报告**：`docs/V5.2-色彩优化与跨白平衡报告.md`
 
 ---
 
-## 🛡️ 安全承诺与硬性限制（必读）
+## 二、快速安装与升级
 
-- **唯一锁定目标**：**仅支持 Sony α7C 一代（`ILCE-7C`）+ 原厂固件 `2.00`（`/version.txt == 39119_05.2021111501`）**。部署器内置双遍只读版本锁（`fail-closed`），版本不符自动中止，严禁强行修改跳过。
-- **两种形态的写入边界**：**纯 RAM 形态**只写 `/tmp_bt`（1 MiB 内存盘），绝不写任何闪存分区，但**关机 / 拔电池即失效**；**持久形态（推荐）**只写 `/setting/a7c_boot/` 下 6 个引导文件与 `/etc/ld.so.preload` 一行，逐个回读校验 SHA-256，随时 `--mode uninstall` 还原。两者共同前提：`/tmp_bt` 由原厂蓝牙服务按需挂载，**部署前请先在相机开启「蓝牙功能」并关闭「飞行模式」，使用期间保持蓝牙开启**。
-- **100% 一键还原**：纯 RAM 形态关机拔电池 30 秒即回原厂；持久形态运行 `--mode uninstall` 后拔电池 30 秒，或在 SD 卡根目录放 0 字节 `A7C_OFF` 临时跳过全部插件。
-- **硬件客观限制**：α7C 触摸屏在索尼 RTOS `av-cam.bin` 层仅向 Linux 转发单指坐标，故支持单指点击与滑动，用户态安全插件无法实现回放双指捏合缩放。
+> [!IMPORTANT]
+> 因为 `V5.2` 同时升级了机身侧 **`boot_shell` 6 件套（尤其是 `zvc_fl4.ko`）**，从旧版升级时**需要原地覆盖重跑一次 USB 安装**（无需卸载，保留 Zadig 驱动和已有照片/音效）。
 
----
-
-## 📁 仓库分类目录结构
-
-```text
-.
-├── README.md                    # 项目总览（本文件）
-├── DEPLOY_FOR_AGENT.md          # ⭐ 面向 AI Agent 的零失误安全部署手册（含防幻觉核验与两阶段 Zadig 指引）
-├── LICENSE                      # PolyForm Noncommercial License 1.0.0（严禁任何形式商用）
-├── NOTICE                       # 强制署名（反抄袭）与非商业声明
-├── THIRD_PARTY_NOTICES.md       # 上游 7 个开源仓库完整致谢与许可声明
-├── AGENTS.md                    # 开发者/AI 协作规范与六条生死安全红线
-├── release/                     # ⭐ 独立分发包（按形态二选一）
-│   ├── v0.3-sd-boot/            # ⭐ 持久开机链（推荐）：deploy_a7c_sd_boot.py + 机身 6 件 + 卡面 6 个 .mod + ZVC/ 10 包 98 款
-│   ├── v5.0-payload/            # 10 包 / 98 款滤镜包与 V5.0 mod 的独立副本（card-overlay.zip）
-│   └── beta-stage1-ram/         # 纯 RAM 试玩形态（重启即失效，不含滤镜包）
-│       ├── deploy_a7c_beta.py   # 独立 Fail-Closed 纯 RAM 部署器
-│       ├── a7c_pack_lut_bundle.py # 零依赖 .cube 转 ZVLOOK01 .bin 打包工具
-│       ├── DEPLOY_FOR_AGENT.md  # 同根目录 Agent 部署手册
-│       ├── MANIFEST.sha256      # 13 份产物精确 SHA-256 校验清单（9 份基础载荷 + 3 份持久开机链 + 1 份 MIT 声明）
-│       ├── requirements.txt     # 极简 3 依赖（pyusb / libusb-package / pycryptodomex）
-│       ├── payloads/            # 分类产物：01_loader/ · 02_mods/ · 03_lut_kernel/
-│       └── vendor_usb/          # 内置 MIT USB 通信层（Sony-PMCA-RE + zv-e10-toolkit）
-├── src/                         # 开发者源码（Clean-Room MIT：C / ARM Thumb 汇编 / 链接脚本）
-│   ├── mlv2/                    # SMOD v2 加载底座与 mlv2_guard_compact
-│   ├── boot/                    # 阶段 2.3 -nostdlib 极简引导壳与 SD /mods/ 热加载源码（QEMU 验证完成）
-│   └── mods/
-│       ├── menu_touch_full/     # MenuTouchFull.mod v3.2 源码
-│       └── look_picker/         # LookPicker.mod v4、zvc_sd.h 3 层 SD 解析器与 zvc_ctl 源码
-├── tools/                       # 开发者工具（ELF/ABI 门禁、α7C 2.00 布局锁、打包、引导壳/WBI 工具）
-├── tests/                       # 35 项离线 + Unicorn ARMv7 仿真单元测试
-├── docs/                        # 深度文档（AGENT_GUIDE / LUT_IMPORT_GUIDE / QEMU_DEV_SETUP / HANDOFF / UPSTREAM_LICENSES）
-└── boot/                        # 阶段 2 极简引导壳预留目录
-```
-
-> 注：`.lab/`（个人真机备份、提取二进制、构建缓存与审计日志）、`refs/`（上游只读克隆）与 `.venv/` 均已严格写入 `.gitignore`，**本仓库不包含任何个人机身备份、序列号、证书或私有校准数据**。
+1. **前置设置（必做，尤其是蓝牙！）**：
+   - `MENU → 网络 → 蓝牙设置 → 蓝牙功能 = 开`、**飞行模式 = 关**
+     - ⚠️ `/tmp_bt`（1 MiB 内存盘）由原厂蓝牙服务按需挂载；**蓝牙未开启时 `/tmp_bt` 不存在**，部署器会直接中止，且日常使用期间也需保持蓝牙开启！
+   - `MENU → 设置 → USB 连接 = 大容量存储器`
+2. **刷新机身引导（USB 连接电脑）**：
+   ```bash
+   python -B deploy_a7c_sd_boot.py --mode check-only --usb-backend auto
+   python -B deploy_a7c_sd_boot.py --mode install --confirm-install --usb-backend auto
+   ```
+3. **更新 SD 卡内容（读卡器）**：
+   - 将 `sd_card_files/mods/` 下 7 个 `.mod` 覆盖拷入卡根 `/mods/`；
+   - 将 `sd_card_files/ZVC/` 下滤镜包拷入卡根 `/ZVC/`（注意总数 **≤ 12 个**）。
+4. **冷启动验收**：
+   - 拔掉 USB 线 → 关机 → **拔电池静置 ≥ 30 秒** → 装回电池开机 → 等待约 30 秒后按 `MENU` 进入第 7 页 **`★ (Mods)`**。
 
 ---
 
-## 🗺️ 开发路线图
-
-- [x] **阶段 0**：环境与 ABI 门禁（`verify_elf_abi.py`）、真机只读体检与全量备份、`qemu-a7c` 离线启动闭环
-- [x] **阶段 1（纯 RAM MVP）**：纯 RAM `mlv2` 第 7 页签 + `MenuTouchFull` v3.2 全触控 + `LookPicker` 18 档实时 LUT（真机验收通过）
-- [x] **阶段 2.1 & 2.2（实时微调 + SD 热导入）**：全中文 UI + 6 轴硬件级实时微调（绝不写 `Backup.bin`）+ SD 卡 `/ZVC/*.bin` 只读热导入（`libInfraFsys.so` 桥接 + 8.3 短名回退 + `O_LARGEFILE`）+ `.cube` 转包 CLI（**真机实测通过**）
-- [ ] **阶段 2.3（机身引导壳 + SD `/mods/` 热更新）**：`src/boot/`（含无卡跳过、`A7C_OFF` 熔断、`boot.guard`、`CPU 0` 定时器亲和修复与 WBI 检查）已通过 `qemu-a7c` Case A/B/C/D 自动冷启动终验，待补齐真机 `SD_O_LARGEFILE` QEMU 复核与人工双确认验收
-- [ ] **阶段 3（扩展 `.mod`）**：独立 `.mod` 扩展（`SilentShutterUnlock`、11-bit LCD 屏显校色、构图遮罩等）；`FocusBracket`（对焦包围）已在 V5.0 随 `sd-boot` 包发布
+## 三、已知限制与技术边界
+- **动态色度边界**：当前 α7C 内核 `zvc_fl4.ko`（`ZVC_ENABLE_DYNAMIC_CHROMA=0`）为 **8 项静态 `coef[8]`**，不兼容上游 ZV-E10 v0.3.x 的 24 项动态 `coef24`（`2204 B` 记录会被内核拒绝）。换用极端暖光/偏色光源时，`05 PT`、`12 GR 正片`、`02 FL2` 仍有一定跨色温漂移（详见实测报告）。
+- **空间效果边界**：4 级硬件色彩管线仅做逐像素色彩与明暗影调映射，不包含胶片颗粒、高光柔光光晕、暗角或锐化。
+- **外置包上限**：SD 卡 `/ZVC/` 最多识别 **12 个 `.bin`**，超限会被静默丢弃；单包 **1–18 档**。
+- **未再分发素材**：个人自有或授权不明的第三方 `.cube` / 预设包不随公开仓库分发。
 
 ---
 
-## 🙏 致谢（Acknowledgements）
+## 四、致谢与开源许可
 
-本项目站在诸多优秀开源相机研究项目的肩膀上，谨向以下来源及其贡献者致以诚挚谢意（完整快照 Commit 与原始许可文本见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) 与 [`docs/UPSTREAM_LICENSES.md`](docs/UPSTREAM_LICENSES.md)）：
+本项目遵循 **[PolyForm Noncommercial License 1.0.0](LICENSE)**（**严禁任何商业用途，任何引用/移植/转载必须保留本仓库与上游出处署名**）。
 
-**底座与代码上游**
+- **[`waisiwei17/sony-a7c-open-plugin`](https://github.com/waisiwei17/sony-a7c-open-plugin)**（`v1.0.1` / `8f047b5`，PolyForm NC 1.0.0）— 底座、引导链、部署工具与 core `.mod`
+- **`jerry`（[@jbera123](https://github.com/jbera123)）**（MIT）— `zvc_fl4.ko` 两代 Grid Bank 延后回收修复（根治 Issue #2）与 Auto HDR/DRO 加固
+- **[`ivica00/bionz-x-research`](https://github.com/ivica00/bionz-x-research)**（MIT / `qemu-a7c` GPL-2.0）— SMOD v2 / `mlv2` 与 `MenuTouchFull`
+- **[`dino2048/ZV-E10-Custom-LUT`](https://github.com/dino2048/ZV-E10-Custom-LUT)**（GPL-3.0；早期 MIT 分支衍生 `zvc_fl4.ko`）— 实时色彩管线协议
+- **[`ma1co/Sony-PMCA-RE`](https://github.com/ma1co/Sony-PMCA-RE)** / **[`dino2048/zv-e10-toolkit`](https://github.com/dino2048/zv-e10-toolkit)**（MIT）— USB Service Mode 通信层
+- **[`niubima948-ctrl/CardPick`](https://github.com/niubima948-ctrl/CardPick)** / **[`reproducepark`](https://github.com/reproducepark)** — 社区生态工具与实验插件
 
-- **[`waisiwei17/sony-a7c-open-plugin`](https://github.com/waisiwei17/sony-a7c-open-plugin)**（PolyForm NC 1.0.0，v0.5.0 快照 `f67871d`）— **本项目 V5.0 的直接底座**：SD-Boot 引导链、部署工具族、`mlv2` 加载框架与全套工程文档；V5.0 合并其 v0.2.2-beta → v0.5.0 共 13 个提交
-- **[`ivica00/bionz-x-research`](https://github.com/ivica00/bionz-x-research)**（MIT / 宿主机 `qemu-a7c` GPL-2.0）— SMOD v2 / `mlv2` 模块化加载架构、`MenuTouchFull`、「MODS」页签图标与 `qemu-a7c` 仿真沙盒
-- **[`dino2048/ZV-E10-Custom-LUT`](https://github.com/dino2048/ZV-E10-Custom-LUT)**（GPL-3.0；早期 MIT 分支衍生出 `zvc_fl4.ko`）— `zvc_fl4` 实时色彩管线协议、实时微调、`/ZVC/` 热导入与 WBI 工程文档思路，以及分品牌滤镜包数据来源
-- **[`dino2048/zv-e10-toolkit`](https://github.com/dino2048/zv-e10-toolkit)**（MIT）— Windows Sony USB Service Mode 长度分帧修复（`zve10_senser.py`）与单线程安全会话规范
-- **[`ma1co/Sony-PMCA-RE`](https://github.com/ma1co/Sony-PMCA-RE)**（MIT）— Sony USB Service Mode 与 `FileControl` 底层通信协议
-- **[`nolan2628/ZVE10-Plugin`](https://github.com/nolan2628/ZVE10-Plugin)**（GPL-3.0）— Cortex-A5 `softfp` / `GLIBC` ABI 校验门禁设计参考
-- **[`PCIEARIA/A6400-Extra-Menu`](https://github.com/PCIEARIA/A6400-Extra-Menu)**（PolyForm NC 1.0.0，`Required Notice: Copyright 2026 A6400 Extra-Menu contributors.`）— BIONZ X 原生菜单与纯 RAM 注入早期经验参考
-- **`a7c-focus-bracket`**（群内分享件，MIT）— α7C FW 2.00 真机验证的机内对焦包围实现，是 V5.0 的差异化功能之一
-
-**滤镜素材来源**
-
-- **[`bheesma/V-Log-Alchemy`](https://github.com/bheesma/V-Log-Alchemy)**（Apache-2.0）— 哈苏包 Phocus 渲染路径、阿莱包 ARRI Classic 709
-- **[`Dathinel/rodaje-camaras`](https://github.com/Dathinel/rodaje-camaras)**（CC0-1.0）— ARRI LogC3 / AWG3 公开公式现算
-- **GlassMeter by [Glass Works](https://glass-works.ai/)**（CC BY 4.0）— 柯达包风格依据：`Film looks by Glass Works, used under CC BY 4.0`
-- [Luttie](https://luttie.app/luts/kodak-2383) / [Erlla/sony-a7m4-custom-firmware](https://github.com/Erlla/sony-a7m4-custom-firmware) / Adobe Camera Matching — 拟合参照，未复制其数据
-
-> ⚠️ **未再分发的第三方素材**：ARRI 官方 LUT、用户自有的 Lightroom Export LUT 预设与其他授权不明的社区 `.cube` 原文 —— 仅本机留存用于写卡，**不进公共仓**。详见 [`release/v5.0-payload/ZVC/CREDITS.txt`](release/v5.0-payload/ZVC/CREDITS.txt)。
-## ⚖️ 许可证、严禁商用与防抄袭强制署名要求（必读）
-
-- **严格禁止任何形式商用**：本项目原创代码、逆向结论、文档、UI 设计与分发包依据 **[PolyForm Noncommercial License 1.0.0](LICENSE)** 发布，**明确禁止一切商业用途**（含收费代装/远程付费协助、闲鱼/拼多多/淘宝售卖、付费网盘或付费群分发、有偿课程/软硬件捆绑、商业引流赠品等）。
-- **防止抄袭 — 引用与转载必须明确注明本仓库**：依据 [`LICENSE`](LICENSE)（`Notices` 条款）与 [`NOTICE`](NOTICE)，任何个人、媒体、视频博主或开源项目在引用、Fork、移植、二次开发、搬运或使用本项目任何研究成果（包括但不限于 `libInfraFsys.so` 三重校验桥接、`PrFILE` 8.3 短名回退、`O_LARGEFILE` 大卡修复、`SET_TEXT/SET_MODE +0x40` 勘误、`MenuTouchFull` v3.2 弹窗/BFS 机制、`hwtimer2/3` CPU 0 亲和修复、文档及二进制产物）时，**必须在显眼位置注明本仓库出处链接并完整保留 `LICENSE`、`NOTICE` 与 `THIRD_PARTY_NOTICES.md`**，不得隐去或冒充原创。标准引用模板：
-  ```text
-  基于开源项目：sony-a7c-open-plugin（非商业开源）
-  项目地址：https://github.com/waisiwei17/sony-a7c-open-plugin
-  许可证：PolyForm Noncommercial 1.0.0（严禁商用，保留原作者署名）
-  ```
-- **免责声明**：Sony / α7C / ILCE-7C 为 Sony Corporation 注册商标。本项目与索尼公司无关，使用者须自行了解风险并严格遵循安全指引。
+> **免责声明**：Sony / α7C / ILCE-7C 为 Sony Corporation 注册商标。本项目与索尼公司无关，刷机与使用风险自负。
