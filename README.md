@@ -1,5 +1,14 @@
 <!-- V5.2-BANNER-START -->
 
+> ## V5.3 · 新增「软格式化」插件 + `内置优化V5` 烤入默认内置包 + `旧版内置包.bin`
+>
+> 完整说明见 [`RELEASE_V5.3.md`](RELEASE_V5.3.md)。本分支基于 `v5.2`（上游 `v1.0.1` 加固底座）新增：
+> 1. **`SoftFormat.mod`（软格式化，v7）**：挂在 `Mods` 第 7 页，一键清理 `DCIM` / `PRIVATE` / `MP_ROOT` / `AVF_INFO` / `CROP`，严格保护 `mods` / `ZVC` / `SOUNDS` / `A7C_OFF`；完成后自动关菜单并弹出 3.5 秒橙框双行中文提示。
+> 2. **`LookPicker.mod` 默认内置包升级**：将 `内置优化V5.bin`（18 款）原地烤入 `LookPicker.mod v2.3.1`，根治冷启动 `CC / NC` 偏亮发白，100% 保留上游 `LOOK_LOG.TSV` 与无限热切特性。
+> 3. **新增 `旧版内置包.bin`（18 款）**：提取自原版 `LookPicker.mod v2.3.1`，并从 `/ZVC/` 移除重复的 `内置优化V5.bin`（卡面维持 11 包 / 116 款）。
+>
+> ---
+>
 > ## V5.2 · 上游 `v1.0.1` 稳定性融合 + 真机色卡三光闭环调色 + 背屏 60fps
 >
 > 本分支基于上游 [waisiwei17/sony-a7c-open-plugin](https://github.com/waisiwei17/sony-a7c-open-plugin) **`v1.0.1`**（快照 `8f047b5`）融合构建，在最新加固底座之上合入了真机 **ColorChecker 24 三光闭环优化** 的 **`内置优化V5.bin`**（18 款）与 **`星星推荐-8款-V5.2.bin`**（8 款），并保留本地 **`FocusBracket.mod`**（对焦包围）。
