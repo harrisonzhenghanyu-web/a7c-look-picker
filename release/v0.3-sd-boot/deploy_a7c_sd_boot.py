@@ -160,7 +160,7 @@ BOOT_SHELL_ARTIFACTS: tuple[BootArtifactSpec, ...] = (
     ),
 )
 
-# Locked default ZH SD card payloads (7 files, 157,820 B total; 6 core .mod = 134,080 B <= 600 KiB limit)
+# Locked default ZH SD card payloads (8 core .mod = 142,396 B <= 600 KiB limit)
 SD_CARD_ARTIFACTS: tuple[SdFileSpec, ...] = (
     SdFileSpec(
         rel_src="sd_card_files/mods/MenuTouchFull.mod",
@@ -172,7 +172,7 @@ SD_CARD_ARTIFACTS: tuple[SdFileSpec, ...] = (
         rel_src="sd_card_files/mods/LookPicker.mod",
         sd_rel_dest="mods/LookPicker.mod",
         expected_bytes=62988,
-        expected_sha256="1d38e3eba8482c1379d016d93f45f0dc34e4f5e5e14e632f784b5f32b4b69864",
+        expected_sha256="c0c76dfd92d6a28cd0ff6964d0ba53c54e58270c77398385e186bb102891d964",
     ),
     SdFileSpec(
         rel_src="sd_card_files/mods/AspectCrop.mod",
@@ -199,10 +199,16 @@ SD_CARD_ARTIFACTS: tuple[SdFileSpec, ...] = (
         expected_sha256="b82f327d2fb9d47157b8051d23731695651d466d66c8abbf3e9cb9fe9babd07a",
     ),
     SdFileSpec(
-        rel_src="sd_card_files/ZVC/a7c_extra_11.bin",
-        sd_rel_dest="ZVC/a7c_extra_11.bin",
-        expected_bytes=23740,
-        expected_sha256="87cba169eec82cf29cb2d0b55c0dfddcb1409768767785aa3459a8f5ddf58dc3",
+        rel_src="sd_card_files/mods/FocusBracket.mod",
+        sd_rel_dest="mods/FocusBracket.mod",
+        expected_bytes=4064,
+        expected_sha256="85bd300114b9d590b24540a4466fb4dcee16eea333b877a19396987958f18740",
+    ),
+    SdFileSpec(
+        rel_src="sd_card_files/mods/SoftFormat.mod",
+        sd_rel_dest="mods/SoftFormat.mod",
+        expected_bytes=4252,
+        expected_sha256="5582d4bb5380fb5b747eacc2d5a6de9d56844b720d8afda629b55290dc0b08ac",
     ),
 )
 
